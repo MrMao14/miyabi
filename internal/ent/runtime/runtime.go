@@ -369,6 +369,10 @@ func init() {
 	movieDescStreamURL := movieFields[21].Descriptor()
 	// movie.DefaultStreamURL holds the default value on creation for the stream_url field.
 	movie.DefaultStreamURL = movieDescStreamURL.Default.(string)
+	// movieDescFavorite is the schema descriptor for favorite field.
+	movieDescFavorite := movieFields[23].Descriptor()
+	// movie.DefaultFavorite holds the default value on creation for the favorite field.
+	movie.DefaultFavorite = movieDescFavorite.Default.(bool)
 	offlinedownloadMixin := schema.OfflineDownload{}.Mixin()
 	offlinedownloadMixinFields0 := offlinedownloadMixin[0].Fields()
 	_ = offlinedownloadMixinFields0

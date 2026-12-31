@@ -119,6 +119,7 @@ function ActorFeed({ actorID }: { actorID: number }) {
         {items.map(item => (
           <DiscoverMovieCard
             key={item.id}
+            favorite={item.favorite}
             movie={{
               id: item.target_id,
               code: item.code,

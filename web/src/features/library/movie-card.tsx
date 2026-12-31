@@ -2,7 +2,7 @@ import { PlayIcon } from 'lucide-react'
 import { memo, useState } from 'react'
 
 import { MovieCard, MovieCoverCaption, MovieRatingPill } from '@/components/movie'
-import { LibraryMovieBadges } from '@/components/movie/movie-badges'
+import { FavoriteBadge, LibraryMovieBadges } from '@/components/movie/movie-badges'
 import { Badge } from '@/components/ui/badge'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { activateOnKeyDown } from '@/lib/keyboard'
@@ -25,6 +25,7 @@ export type LibraryMovieCardData = {
   has_uncensored?: boolean
   has_cracked?: boolean
   finished?: boolean
+  favorite?: boolean
 }
 
 export const EMPTY_MOVIES: LibraryMovieCardData[] = []
@@ -70,6 +71,7 @@ export function LibraryMovieCardView({
             movie={movie}
             state={
               <>
+                {movie.favorite ? <FavoriteBadge /> : null}
                 <LibraryMovieBadges movie={movie} />
                 {movie.finished ? <Badge variant="success">已看完</Badge> : null}
               </>

@@ -8,9 +8,9 @@ import {
   type QueryClient
 } from '@tanstack/react-query'
 
-import { apiDelete, apiGet, apiPost } from '@/api/client'
+import { apiDelete, apiGet, apiPost, apiPut } from '@/api/client'
 import type { DiscoverMovieDetail } from '@/api/discover'
-import { libraryKeys } from '@/api/keys'
+import { actorKeys, historyKeys, libraryKeys, subscriptionKeys } from '@/api/keys'
 import { movieStateKeys } from '@/api/movie-states'
 import { refreshQueries, updateIfCurrent } from '@/api/query-refresh'
 import { useTaskStreamConnected } from '@/api/task-stream'
@@ -56,6 +56,7 @@ export type LibraryMovie = {
   finished?: boolean
   online_source?: string
   online_url?: string
+  favorite: boolean
 }
 
 export type LibraryPage = {
@@ -79,6 +80,7 @@ export type BrowseLibraryParams = {
   sort?: 'recent' | 'rating' | 'release'
   source?: SourceKind | 'missav'
   status?: ScrapeStatus
+  favorite?: boolean
   actorNames?: string[]
   makerNames?: string[]
   seriesNames?: string[]
@@ -135,6 +137,7 @@ export function browseLibraryMoviesOptions(params: BrowseLibraryParams) {
           sort: params.sort,
           source: params.source,
           status: params.status,
+          favorite: params.favorite ? 'true' : undefined,
           actor: params.actorNames,
           maker: params.makerNames,
           series: params.seriesNames,
@@ -266,6 +269,23 @@ export function fetchRandomLibraryMovie(exclude?: number, signal?: AbortSignal) 
     exclude ? { exclude } : undefined,
     signal
   )
+}
+
+export function useSetMovieFavorite() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, favorite }: { id: number; favorite: boolean }) =>
+      apiPut<{ favorite: boolean }>(`/api/library/movies/${id}/favorite`, { favorite }),
+    meta: { errorTitle: '更新收藏失败' },
+    onSuccess: () =>
+      refreshQueries(
+        queryClient,
+        libraryKeys.all,
+        subscriptionKeys.feeds,
+        historyKeys.all,
+        actorKeys.details
+      )
+  })
 }
 
 function cacheScanTask(queryClient: QueryClient, task: ScanTask, previous: Task[] | undefined) {

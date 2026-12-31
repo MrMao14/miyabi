@@ -1,9 +1,23 @@
-import { CaptionsIcon, CopyIcon, InfoIcon, PencilIcon, PlayIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import {
+  CaptionsIcon,
+  CopyIcon,
+  InfoIcon,
+  PencilIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  StarIcon,
+  Trash2Icon
+} from 'lucide-react'
 import { useContext, useEffect, useId, useState } from 'react'
 import { toast } from 'sonner'
 
 import { describeApiError } from '@/api/client'
-import { useRemoveOnlineMovie, useRescrapeLibraryMovie, type LibraryMovie } from '@/api/library'
+import {
+  useRemoveOnlineMovie,
+  useRescrapeLibraryMovie,
+  useSetMovieFavorite,
+  type LibraryMovie
+} from '@/api/library'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { InlineError } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
@@ -36,7 +50,7 @@ export function LibraryMovieActions({
   onIdle,
   onRemoveHistory
 }: {
-  movie: Pick<LibraryMovie, 'id' | 'code' | 'online_url'>
+  movie: Pick<LibraryMovie, 'id' | 'code' | 'online_url'> & { favorite?: boolean }
   menuOpen: boolean
   onIdle: () => void
   onRemoveHistory?: () => void
@@ -46,8 +60,10 @@ export function LibraryMovieActions({
   const [confirmRemove, setConfirmRemove] = useState(false)
   const scrape = useRescrapeLibraryMovie(movie.id)
   const removeOnline = useRemoveOnlineMovie()
+  const favorite = useSetMovieFavorite()
+  const favorited = movie.favorite === true
   const notifyScan = useNotifyScanTask()
-  const busy = scrape.isPending
+  const busy = scrape.isPending || favorite.isPending
   const [launchingExternal, setLaunchingExternal] = useState(false)
 
   // Menu selection closes the popup before dialogs and mutation callbacks finish.
@@ -108,6 +124,13 @@ export function LibraryMovieActions({
         <ContextMenuItem onClick={() => openMovie?.({ libraryId: movie.id, code: movie.code })}>
           <InfoIcon />
           查看详情
+        </ContextMenuItem>
+        <ContextMenuItem
+          disabled={busy}
+          onClick={() => favorite.mutate({ id: movie.id, favorite: !favorited })}
+        >
+          <StarIcon className={favorited ? 'fill-current' : undefined} />
+          {favorited ? '取消收藏' : '加入收藏'}
         </ContextMenuItem>
         {movie.online_url ? (
           <ContextMenuItem variant="destructive" onClick={() => setConfirmRemove(true)}>
