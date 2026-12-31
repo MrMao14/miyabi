@@ -11,6 +11,7 @@ type WorksPage = {
   page: number
   limit: number
   syncing?: boolean
+  sync_progress?: { done: number; total: number }
   works: Array<{
     code: string
     title: string
@@ -108,6 +109,21 @@ test('shows a syncing skeleton instead of empty state while the filmography sync
   const html = renderSection('7')
   expect(html).toContain('同步中')
   expect(html).not.toContain('暂无出演作品')
+})
+
+test('shows fetched and total counts while the filmography syncs', () => {
+  state.current = worksState([
+    {
+      total: 0,
+      page: 1,
+      limit: 8,
+      syncing: true,
+      sync_progress: { done: 40, total: 289 },
+      works: []
+    }
+  ])
+  const html = renderSection('7')
+  expect(html).toContain('同步中 40/289')
 })
 
 test('keeps showing the syncing skeleton until the requested filter page arrives', () => {

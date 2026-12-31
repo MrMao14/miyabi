@@ -58,16 +58,23 @@ type WorksRequest struct {
 	Names   []string
 }
 
+// SyncProgress is the fetched/total work count of a running filmography sync.
+type SyncProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
 // WorksPage is one page of an actor's filmography after merging library works.
 type WorksPage struct {
-	Works             []Work `json:"works"`
-	Total             int    `json:"total"`
-	InLibraryTotal    int    `json:"in_library_total"`
-	NotInLibraryTotal int    `json:"not_in_library_total"`
-	Page              int    `json:"page"`
-	Limit             int    `json:"limit"`
-	Provider          string `json:"provider,omitempty"`
-	Syncing           bool   `json:"syncing,omitempty"`
+	Works             []Work        `json:"works"`
+	Total             int           `json:"total"`
+	InLibraryTotal    int           `json:"in_library_total"`
+	NotInLibraryTotal int           `json:"not_in_library_total"`
+	Page              int           `json:"page"`
+	Limit             int           `json:"limit"`
+	Provider          string        `json:"provider,omitempty"`
+	Syncing           bool          `json:"syncing,omitempty"`
+	SyncProgress      *SyncProgress `json:"sync_progress,omitempty"`
 }
 
 // WorksProvider is an actor source that can also list the actor's filmography.

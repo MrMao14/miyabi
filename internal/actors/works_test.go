@@ -609,7 +609,7 @@ func TestFetchAllWorksValidatesBeforeDeduplication(t *testing.T) {
 		provider.works[index].Code = "TST-001"
 	}
 	provider.works[actorWorksMaxLimit].Code = "TST-002"
-	works, err := fetchAllWorks(t.Context(), provider, WorksRequest{})
+	works, err := fetchAllWorks(t.Context(), provider, WorksRequest{}, nil)
 	if err != nil || len(works) != 2 || works[1].Code != "TST-002" {
 		t.Fatalf("deduplicated works = %+v, err=%v", works, err)
 	}

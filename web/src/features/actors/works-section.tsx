@@ -84,7 +84,12 @@ export function ActorWorksSection({
             </Badge>
           ) : null}
           {lastPage?.syncing ? (
-            <span className="text-sm text-muted-foreground">同步中</span>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              同步中
+              {lastPage.sync_progress
+                ? ` ${lastPage.sync_progress.done}/${lastPage.sync_progress.total}`
+                : null}
+            </span>
           ) : null}
         </div>
         <Tabs value={activeFilter} onValueChange={changeFilter}>

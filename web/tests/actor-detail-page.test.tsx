@@ -83,6 +83,13 @@ test('shows badge-check and source badge links for an enriched actor with both p
   expect(html).not.toContain('lucide-external-link')
 })
 
+test('shows background enrichment queue progress while enriching', () => {
+  const html = renderDetail(
+    actor({ enriching: true, enrich_progress: { done: 12, total: 500 } })
+  )
+  expect(html).toContain('后台补全中 12/500')
+})
+
 test('uses enrichment status independently of the number of source links', () => {
   expect(renderDetail(actor({ enriched: false, enriching: false }))).not.toContain(
     'lucide-badge-check'

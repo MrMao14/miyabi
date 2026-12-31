@@ -57,11 +57,20 @@ type Detail struct {
 	// Enriching reports that provider lookups were still running when the
 	// request stopped waiting; the page can poll until they finish.
 	Enriching bool `json:"enriching,omitempty"`
+	// EnrichProgress is the background queue progress: done profiles out of all
+	// enrichable profiles. Nil until the worker has measured the queue.
+	EnrichProgress *EnrichProgress `json:"enrich_progress,omitempty"`
 	// Enriched reports that every enabled actor provider was consulted and no
 	// enrichment round is pending.
 	Enriched bool `json:"enriched"`
 	// SourceLinks are the provider pages that supplied the profile.
 	SourceLinks []SourceLink `json:"source_links,omitempty"`
+}
+
+// EnrichProgress is the share of enrichable profiles the worker has finished.
+type EnrichProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // SourceLink is one provider page that supplied a profile.
@@ -103,6 +112,10 @@ type Service struct {
 	// so a slow lookup cannot block enrichment of other profiles.
 	enrichFlightMu sync.Mutex
 	enrichInFlight map[int]struct{}
+	// enrichProgressMu guards enrichProgress, the last queue snapshot measured
+	// by the enrichment worker.
+	enrichProgressMu sync.RWMutex
+	enrichProgress   *EnrichProgress
 	// settingsMu guards the cached actor source switches. They change only
 	// through UpdateSettings in this process, so the cache refreshes there.
 	settingsMu     sync.RWMutex
@@ -116,6 +129,8 @@ type Service struct {
 	filmSyncInFlight map[int]*filmographyJob
 	filmSyncRetry    map[int]time.Time
 	filmSyncSlots    chan struct{}
+	// filmSyncProgress holds the fetched/total work counts of running syncs.
+	filmSyncProgress map[int]SyncProgress
 	// background runs filmography sync jobs; tests replace it to control timing.
 	background func(func())
 }
@@ -131,6 +146,7 @@ func New(db *ent.Client, g *gfriends.Client, dataDir string, imageHTTP *netx.Cli
 		filmSyncInFlight: make(map[int]*filmographyJob),
 		filmSyncRetry:    make(map[int]time.Time),
 		filmSyncSlots:    make(chan struct{}, filmographySyncConcurrency),
+		filmSyncProgress: make(map[int]SyncProgress),
 		background:       func(fn func()) { go fn() },
 	}
 }
@@ -202,6 +218,9 @@ func (s *Service) UpdateSettings(ctx context.Context, settings []domain.SourceTo
 	}
 	s.settings = domain.MergeSourceToggles(settings, defaultActorSources())
 	s.settingsLoaded = true
+	s.enrichProgressMu.Lock()
+	s.enrichProgress = nil
+	s.enrichProgressMu.Unlock()
 	return nil
 }
 

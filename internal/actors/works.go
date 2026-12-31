@@ -95,6 +95,10 @@ func (s *Service) worksForProfile(ctx context.Context, p *ent.ActorProfile, scop
 	waitingForSlot := s.filmographyNeedsSync(p) && s.hasEnabledWorksProvider(ctx) &&
 		!s.startFilmographySync(p.ID, worksRequestFor(p))
 	syncing := waitingForSlot || s.filmographySyncing(p.ID)
+	var syncProgress *SyncProgress
+	if syncing {
+		syncProgress = s.filmSyncProgressOf(p.ID)
+	}
 
 	provider, external, err := s.persistedWorks(ctx, p.ID)
 	if err != nil {
@@ -154,6 +158,7 @@ func (s *Service) worksForProfile(ctx context.Context, p *ent.ActorProfile, scop
 		Limit:             limit,
 		Provider:          provider,
 		Syncing:           syncing,
+		SyncProgress:      syncProgress,
 	}, nil
 }
 
@@ -188,6 +193,31 @@ func (s *Service) filmographySyncing(pid int) bool {
 	defer s.filmSyncMu.Unlock()
 	_, ok := s.filmSyncInFlight[pid]
 	return ok
+}
+
+func (s *Service) setFilmSyncProgress(pid, done, total int) {
+	s.filmSyncMu.Lock()
+	if s.filmSyncProgress == nil {
+		s.filmSyncProgress = make(map[int]SyncProgress)
+	}
+	s.filmSyncProgress[pid] = SyncProgress{Done: done, Total: total}
+	s.filmSyncMu.Unlock()
+}
+
+func (s *Service) filmSyncProgressOf(pid int) *SyncProgress {
+	s.filmSyncMu.Lock()
+	defer s.filmSyncMu.Unlock()
+	progress, ok := s.filmSyncProgress[pid]
+	if !ok {
+		return nil
+	}
+	return &progress
+}
+
+func (s *Service) clearFilmSyncProgress(pid int) {
+	s.filmSyncMu.Lock()
+	delete(s.filmSyncProgress, pid)
+	s.filmSyncMu.Unlock()
 }
 
 // startFilmographySync starts one background full-filmography sync for pid and
@@ -247,6 +277,7 @@ func (s *Service) finishFilmographyJob(pid int, job *filmographyJob, err error) 
 	}
 	job.err = err
 	delete(s.filmSyncInFlight, pid)
+	delete(s.filmSyncProgress, pid)
 	close(job.done)
 	s.filmSyncMu.Unlock()
 	<-s.filmSyncSlots
@@ -434,7 +465,10 @@ func (s *Service) syncFilmography(ctx context.Context, pid int, req WorksRequest
 		if !ok || !s.sourceEnabled(ctx, provider.Name()) {
 			continue
 		}
-		works, err := fetchAllWorks(ctx, source, req)
+		s.clearFilmSyncProgress(pid)
+		works, err := fetchAllWorks(ctx, source, req, func(done, total int) {
+			s.setFilmSyncProgress(pid, done, total)
+		})
 		if errors.Is(err, ErrProviderNotFound) {
 			continue
 		}
@@ -461,7 +495,7 @@ func (s *Service) syncFilmography(ctx context.Context, pid int, req WorksRequest
 	return ErrProviderNotFound
 }
 
-func fetchAllWorks(ctx context.Context, source WorksProvider, req WorksRequest) ([]Work, error) {
+func fetchAllWorks(ctx context.Context, source WorksProvider, req WorksRequest, onProgress func(done, total int)) ([]Work, error) {
 	var works []Work
 	seen := make(map[string]bool)
 	total := 0
@@ -497,6 +531,9 @@ func fetchAllWorks(ctx context.Context, source WorksProvider, req WorksRequest) 
 			}
 			seen[key] = true
 			works = append(works, work)
+		}
+		if onProgress != nil {
+			onProgress(min((page-1)*actorWorksMaxLimit+len(result.Works), total), total)
 		}
 		if remaining <= actorWorksMaxLimit {
 			return works, nil

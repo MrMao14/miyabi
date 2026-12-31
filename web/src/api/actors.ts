@@ -60,6 +60,7 @@ export type ActorWorksPage = {
   limit: number
   provider?: string
   syncing?: boolean
+  sync_progress?: { done: number; total: number }
 }
 
 export type ActorDetail = ActorSummary & {
@@ -78,6 +79,7 @@ export type ActorDetail = ActorSummary & {
   debut_date?: string
   source_url?: string
   enriching?: boolean
+  enrich_progress?: { done: number; total: number }
   enriched?: boolean
   source_links?: { provider: string; url: string }[]
 }
@@ -222,6 +224,10 @@ export function useInfiniteActorWorks(key: string, filter: ActorWorksFilter = 'a
         signal
       ),
     getNextPageParam: last =>
-      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined,
+    // A full filmography sync runs in the background; poll its progress until
+    // the last page reports it has settled.
+    refetchInterval: query =>
+      query.state.data?.pages.some(page => page.syncing) ? 4000 : false
   })
 }

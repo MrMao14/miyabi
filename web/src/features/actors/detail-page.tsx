@@ -129,7 +129,14 @@ export function ActorDetailPage({
             {profileComplete ? (
               <BadgeCheckIcon className="size-6 text-primary" aria-label="资料已补全" />
             ) : null}
-            {actor.enriching ? <Badge variant="secondary">后台补全中</Badge> : null}
+            {actor.enriching ? (
+              <Badge variant="secondary" className="tabular-nums">
+                后台补全中
+                {actor.enrich_progress
+                  ? ` ${actor.enrich_progress.done}/${actor.enrich_progress.total}`
+                  : null}
+              </Badge>
+            ) : null}
             <FollowButton actorKey={actor.key} />
           </div>
           {actor.aliases.length ? (

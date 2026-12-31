@@ -505,25 +505,30 @@ func (s *Service) Detail(ctx context.Context, id int) (Detail, error) {
 		sourceURL = ""
 	}
 	enriching := s.profileEnriching(ctx, p)
+	var enrichProgress *EnrichProgress
+	if enriching {
+		enrichProgress = s.enrichProgressSnapshot()
+	}
 	return Detail{
-		Summary:      summaryOf(p, movies),
-		Names:        names,
-		Aliases:      aliasNames,
-		ImageCount:   images,
-		SummaryText:  deref(p.Summary),
-		Birthday:     deref(p.Birthday),
-		Height:       derefInt(p.Height),
-		CupSize:      deref(p.CupSize),
-		Measurements: deref(p.Measurements),
-		BloodType:    deref(p.BloodType),
-		Nationality:  deref(p.Nationality),
-		Hobby:        deref(p.Hobby),
-		Skill:        deref(p.Skill),
-		DebutDate:    deref(p.DebutDate),
-		SourceURL:    sourceURL,
-		Enriching:    enriching,
-		Enriched:     !enriching && p.EnrichedAt != nil,
-		SourceLinks:  s.sourceLinks(p),
+		Summary:        summaryOf(p, movies),
+		Names:          names,
+		Aliases:        aliasNames,
+		ImageCount:     images,
+		SummaryText:    deref(p.Summary),
+		Birthday:       deref(p.Birthday),
+		Height:         derefInt(p.Height),
+		CupSize:        deref(p.CupSize),
+		Measurements:   deref(p.Measurements),
+		BloodType:      deref(p.BloodType),
+		Nationality:    deref(p.Nationality),
+		Hobby:          deref(p.Hobby),
+		Skill:          deref(p.Skill),
+		DebutDate:      deref(p.DebutDate),
+		SourceURL:      sourceURL,
+		Enriching:      enriching,
+		EnrichProgress: enrichProgress,
+		Enriched:       !enriching && p.EnrichedAt != nil,
+		SourceLinks:    s.sourceLinks(p),
 	}, nil
 }
 

@@ -216,6 +216,8 @@ func (s *Service) enrichBatch(ctx context.Context, budget, timeout time.Duration
 	if !s.enrichmentAvailable(ctx) {
 		return nil
 	}
+	s.refreshEnrichProgress(ctx)
+	defer s.refreshEnrichProgress(ctx)
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	followed, err := s.followingActorIDs(ctx)
@@ -271,7 +273,7 @@ func (s *Service) pendingProfileIDs(ctx context.Context, followed []int) ([]int,
 		return nil, nil
 	}
 	where := []predicate.ActorProfile{
-		actorprofile.HasSourcesWith(actor.And(actor.GenderNEQ(actor.GenderMale), actor.HasMovies())),
+		enrichableProfiles(),
 		pendingProviders(active),
 	}
 
@@ -333,6 +335,55 @@ func (s *Service) pendingProfileIDs(ctx context.Context, followed []int) ([]int,
 		return nil, nil
 	}
 	return ids, nil
+}
+
+// enrichableProfiles matches the profiles the enrichment worker considers.
+func enrichableProfiles() predicate.ActorProfile {
+	return actorprofile.HasSourcesWith(actor.And(actor.GenderNEQ(actor.GenderMale), actor.HasMovies()))
+}
+
+// refreshEnrichProgress measures the background queue after a worker batch so
+// detail pages can show how many enrichable profiles are already done.
+func (s *Service) refreshEnrichProgress(ctx context.Context) {
+	active := s.activeProviders(ctx)
+	if len(active) == 0 {
+		s.clearEnrichProgress()
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	total, err := s.db.ActorProfile.Query().Where(enrichableProfiles()).Count(ctx)
+	if err != nil {
+		return
+	}
+	if total == 0 {
+		s.clearEnrichProgress()
+		return
+	}
+	pending, err := s.db.ActorProfile.Query().Where(enrichableProfiles(), pendingProviders(active)).Count(ctx)
+	if err != nil {
+		return
+	}
+	progress := EnrichProgress{Done: max(total-pending, 0), Total: total}
+	s.enrichProgressMu.Lock()
+	s.enrichProgress = &progress
+	s.enrichProgressMu.Unlock()
+}
+
+func (s *Service) clearEnrichProgress() {
+	s.enrichProgressMu.Lock()
+	s.enrichProgress = nil
+	s.enrichProgressMu.Unlock()
+}
+
+func (s *Service) enrichProgressSnapshot() *EnrichProgress {
+	s.enrichProgressMu.RLock()
+	defer s.enrichProgressMu.RUnlock()
+	if s.enrichProgress == nil {
+		return nil
+	}
+	progress := *s.enrichProgress
+	return &progress
 }
 
 // pendingProviders matches the profiles this worker may still enrich: one of
