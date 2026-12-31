@@ -1,7 +1,8 @@
-import { PlayIcon } from 'lucide-react'
+import { ArrowUpRightIcon, PlayIcon } from 'lucide-react'
 
 import type { DiscoverMovieDetail } from '@/api/discover'
 import type { LibraryMovieDetail } from '@/api/library'
+import { useMissavConfig } from '@/api/missav'
 import { useMovieState } from '@/api/movie-states'
 import { MovieAdmissionBadge, MovieQualityBadges } from '@/components/movie/movie-badges'
 import { MovieCover } from '@/components/movie/movie-cover'
@@ -37,6 +38,47 @@ function DiscoverMovieActions({ movie }: { movie: DiscoverMovieDetail }) {
   )
 }
 
+const DEFAULT_MISSAV_URL = 'https://missav.ai'
+const DEFAULT_JABLE_URL = 'https://jable.tv/videos/{code}/'
+
+function OnlineJumpButtons({ code }: { code: string }) {
+  const config = useMissavConfig()
+  const normalized = code.trim().toLowerCase()
+  if (!normalized) return null
+  const missavBase = (config.data?.site_url || DEFAULT_MISSAV_URL).trim().replace(/\/+$/, '')
+  const jableURL = (config.data?.backup_url || DEFAULT_JABLE_URL)
+    .trim()
+    .replaceAll('{code}', normalized)
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        nativeButton={false}
+        render={
+          <a
+            href={`${missavBase}/${encodeURIComponent(normalized)}`}
+            target="_blank"
+            rel="noreferrer"
+          />
+        }
+      >
+        MissAV
+        <ArrowUpRightIcon data-icon="inline-end" />
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        nativeButton={false}
+        render={<a href={jableURL} target="_blank" rel="noreferrer" />}
+      >
+        Jable
+        <ArrowUpRightIcon data-icon="inline-end" />
+      </Button>
+    </>
+  )
+}
+
 export function MovieHero({ movie }: { movie: DiscoverMovieDetail | LibraryMovieDetail }) {
   return (
     <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-8">
@@ -62,6 +104,7 @@ export function MovieHero({ movie }: { movie: DiscoverMovieDetail | LibraryMovie
             ) : (
               <DiscoverMovieActions movie={movie} />
             )}
+            <OnlineJumpButtons code={movie.code} />
           </div>
           <h1 className="text-xl leading-snug font-bold tracking-normal sm:text-2xl">
             {movie.title || movie.code}
