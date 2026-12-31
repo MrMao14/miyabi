@@ -66,9 +66,7 @@ function renderDetail(value: ActorDetail, actorKey = value.key) {
     isFetching: false,
     refetch: vi.fn()
   }
-  return renderToStaticMarkup(
-    <ActorDetailPage actorKey={actorKey} worksPage={1} onWorksPageChange={() => undefined} />
-  )
+  return renderToStaticMarkup(<ActorDetailPage actorKey={actorKey} />)
 }
 
 test('shows badge-check and source badge links for an enriched actor with both providers', () => {
