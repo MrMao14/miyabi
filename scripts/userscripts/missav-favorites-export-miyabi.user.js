@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MissAV 收藏夹导出 (Miyabi 导入包)
 // @namespace    miyabi
-// @version      1.4.0
+// @version      1.5.0
 // @description  抓取 MissAV 收藏夹、在线播放地址与封面，导出 Miyabi 服务器可导入的 JSON
 // @match        https://missav.ai/*
 // @match        https://missav.ws/*
@@ -412,7 +412,25 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+
+  function bundleHeader() {
+    return `{"version":1,"site_url":${JSON.stringify(location.origin)},"exported_at":${JSON.stringify(new Date().toISOString())},"items":[`;
+  }
+
+  async function openSaveFile(suggestedName) {
+    const handle = await showSaveFilePicker({
+      suggestedName,
+      types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+    });
+    const writable = await handle.createWritable();
+    return {
+      name: handle.name,
+      write: text => writable.write(text),
+      close: () => writable.close(),
+      abort: () => writable.abort().catch(() => {})
+    };
   }
 
   async function exportPage(pageItems, pageNo, statusEl, totalSoFar, duplicateCount) {
@@ -432,7 +450,7 @@
     return pageResults;
   }
 
-  async function runExport(statusEl, startPage) {
+  async function runExport(statusEl, startPage, sink) {
     const initial = new URL(location.href);
     const pathStyle = /\/page\/\d+\/?$/i.test(initial.pathname);
     const startURL = new URL(initial.href);
@@ -449,8 +467,21 @@
     let target = startPage > 1 ? buildPageURL(startURL, startPage, pathStyle) : startURL.href;
     let failure = null;
     let duplicateCount = 0;
+    let exportedCount = 0;
+    let failedCount = 0;
+    let wroteItems = false;
+    const writeItems = async pageResults => {
+      if (!sink) {
+        results.push(...pageResults);
+        return;
+      }
+      const chunk = pageResults.map(r => JSON.stringify(r)).join(',');
+      await sink.write((wroteItems ? ',' : '') + chunk);
+      wroteItems = true;
+    };
 
     try {
+      if (sink) await sink.write(bundleHeader());
       while (target && seenPages.size < MAX_PAGES) {
         const targetKey = pageKey(new URL(target));
         if (seenPages.has(targetKey)) break;
@@ -483,8 +514,10 @@
           throw new Error(`收藏页第 ${pageNo} 页与已读取内容完全重复（重复 ${duplicates} 条），已停止（疑似分页未生效）`);
         }
 
-        const pageResults = await exportPage(fresh, pageNo, statusEl, results.length, duplicates);
-        results.push(...pageResults);
+        const pageResults = await exportPage(fresh, pageNo, statusEl, exportedCount, duplicates);
+        await writeItems(pageResults);
+        exportedCount += pageResults.length;
+        failedCount += pageResults.filter(r => r.error).length;
         lastCompletedPage = pageNo;
 
         let next = page.pager.next || page.pager.pageLinks.get(pageNo + 1) || '';
@@ -500,27 +533,35 @@
       failure = e;
     }
 
-    if (failure && results.length === 0) throw failure;
-    if (results.length === 0) {
-      throw new Error('收藏页未解析到影片，请确认已登录且收藏页地址正确');
+    if (exportedCount === 0) {
+      if (sink) await sink.abort();
+      throw failure || new Error('收藏页未解析到影片，请确认已登录且收藏页地址正确');
+    }
+
+    if (sink) {
+      try {
+        await sink.write(`],"duplicate_count":${duplicateCount}}`);
+        await sink.close();
+      } catch (e) {
+        if (!failure) failure = e;
+      }
     }
 
     const finished = !failure && (expectedMax === 0 || lastCompletedPage >= expectedMax);
-    const filename = finished && startPage === 1
+    const filename = sink ? sink.name : (finished && startPage === 1
       ? 'missav-favorites.json'
-      : `missav-favorites-${startPage}-${lastCompletedPage}.json`;
-    downloadBundle(results, filename, duplicateCount);
+      : `missav-favorites-${startPage}-${lastCompletedPage}.json`);
+    if (!sink) downloadBundle(results, filename, duplicateCount);
 
-    const failed = results.filter(r => r.error).length;
     if (failure) {
       const nextPage = lastCompletedPage + 1;
       GM_setValue('miyabi_start_page', nextPage);
-      statusEl.textContent = `导出中断于第 ${nextPage} 页（${failure.message}）：已保存 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部（重复 ${duplicateCount} 条，失败项 ${failed} 部）到 ${filename}，下次可从第 ${nextPage} 页继续`;
-      alert(`导出中断于第 ${nextPage} 页：已保存第 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部（重复 ${duplicateCount} 条）到 ${filename}\n原因：${failure.message}\n下次导出将默认从第 ${nextPage} 页继续。`);
+      statusEl.textContent = `导出中断于第 ${nextPage} 页（${failure.message}）：已保存 ${startPage}-${lastCompletedPage} 页共 ${exportedCount} 部（重复 ${duplicateCount} 条，失败项 ${failedCount} 部）到 ${filename}，下次可从第 ${nextPage} 页继续`;
+      alert(`导出中断于第 ${nextPage} 页：已保存第 ${startPage}-${lastCompletedPage} 页共 ${exportedCount} 部（重复 ${duplicateCount} 条）到 ${filename}\n原因：${failure.message}\n下次导出将默认从第 ${nextPage} 页继续。`);
       return;
     }
     GM_setValue('miyabi_start_page', 1);
-    statusEl.textContent = `完成：读取 ${startPage}-${lastCompletedPage} 页，共 ${results.length} 部（重复 ${duplicateCount} 条，失败项 ${failed} 部），已下载 ${filename}`;
+    statusEl.textContent = `完成：读取 ${startPage}-${lastCompletedPage} 页，共 ${exportedCount} 部（重复 ${duplicateCount} 条，失败项 ${failedCount} 部），已保存到 ${filename}`;
   }
 
   const statusEl = document.createElement('div');
@@ -543,15 +584,26 @@
   button.addEventListener('click', async () => {
     if (button.disabled) return;
     const savedStart = Number(GM_getValue('miyabi_start_page', 1)) || 1;
+    let sink = null;
+    if (typeof showSaveFilePicker === 'function') {
+      try {
+        sink = await openSaveFile('missav-favorites.json');
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
     const input = prompt('从第几页开始导出？（首次填 1，续导填上次中断的下一页）', String(savedStart));
-    if (input === null) return;
+    if (input === null) {
+      if (sink) await sink.abort();
+      return;
+    }
     const startPage = Math.max(1, parseInt(input, 10) || 1);
     GM_setValue('miyabi_start_page', startPage);
     button.disabled = true;
     button.style.opacity = '0.6';
     statusEl.style.display = 'block';
     try {
-      await runExport(statusEl, startPage);
+      await runExport(statusEl, startPage, sink);
     } catch (e) {
       statusEl.textContent = '导出失败：' + e.message;
       alert('导出失败：' + e.message);
