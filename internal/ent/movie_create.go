@@ -291,6 +291,48 @@ func (_c *MovieCreate) SetMetadataSnapshot(v *domain.MetadataSnapshot) *MovieCre
 	return _c
 }
 
+// SetOnlineSource sets the "online_source" field.
+func (_c *MovieCreate) SetOnlineSource(v string) *MovieCreate {
+	_c.mutation.SetOnlineSource(v)
+	return _c
+}
+
+// SetNillableOnlineSource sets the "online_source" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableOnlineSource(v *string) *MovieCreate {
+	if v != nil {
+		_c.SetOnlineSource(*v)
+	}
+	return _c
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (_c *MovieCreate) SetOnlineURL(v string) *MovieCreate {
+	_c.mutation.SetOnlineURL(v)
+	return _c
+}
+
+// SetNillableOnlineURL sets the "online_url" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableOnlineURL(v *string) *MovieCreate {
+	if v != nil {
+		_c.SetOnlineURL(*v)
+	}
+	return _c
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (_c *MovieCreate) SetStreamURL(v string) *MovieCreate {
+	_c.mutation.SetStreamURL(v)
+	return _c
+}
+
+// SetNillableStreamURL sets the "stream_url" field if the given value is not nil.
+func (_c *MovieCreate) SetNillableStreamURL(v *string) *MovieCreate {
+	if v != nil {
+		_c.SetStreamURL(*v)
+	}
+	return _c
+}
+
 // SetScrapeStatus sets the "scrape_status" field.
 func (_c *MovieCreate) SetScrapeStatus(v movie.ScrapeStatus) *MovieCreate {
 	_c.mutation.SetScrapeStatus(v)
@@ -458,6 +500,18 @@ func (_c *MovieCreate) defaults() error {
 		v := movie.DefaultFanarts()
 		_c.mutation.SetFanarts(v)
 	}
+	if _, ok := _c.mutation.OnlineSource(); !ok {
+		v := movie.DefaultOnlineSource
+		_c.mutation.SetOnlineSource(v)
+	}
+	if _, ok := _c.mutation.OnlineURL(); !ok {
+		v := movie.DefaultOnlineURL
+		_c.mutation.SetOnlineURL(v)
+	}
+	if _, ok := _c.mutation.StreamURL(); !ok {
+		v := movie.DefaultStreamURL
+		_c.mutation.SetStreamURL(v)
+	}
 	if _, ok := _c.mutation.ScrapeStatus(); !ok {
 		v := movie.DefaultScrapeStatus
 		_c.mutation.SetScrapeStatus(v)
@@ -495,6 +549,15 @@ func (_c *MovieCreate) check() error {
 	}
 	if _, ok := _c.mutation.Fanarts(); !ok {
 		return &ValidationError{Name: "fanarts", err: errors.New(`ent: missing required field "Movie.fanarts"`)}
+	}
+	if _, ok := _c.mutation.OnlineSource(); !ok {
+		return &ValidationError{Name: "online_source", err: errors.New(`ent: missing required field "Movie.online_source"`)}
+	}
+	if _, ok := _c.mutation.OnlineURL(); !ok {
+		return &ValidationError{Name: "online_url", err: errors.New(`ent: missing required field "Movie.online_url"`)}
+	}
+	if _, ok := _c.mutation.StreamURL(); !ok {
+		return &ValidationError{Name: "stream_url", err: errors.New(`ent: missing required field "Movie.stream_url"`)}
 	}
 	if _, ok := _c.mutation.ScrapeStatus(); !ok {
 		return &ValidationError{Name: "scrape_status", err: errors.New(`ent: missing required field "Movie.scrape_status"`)}
@@ -614,6 +677,18 @@ func (_c *MovieCreate) createSpec() (*Movie, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MetadataSnapshot(); ok {
 		_spec.SetField(movie.FieldMetadataSnapshot, field.TypeJSON, value)
 		_node.MetadataSnapshot = value
+	}
+	if value, ok := _c.mutation.OnlineSource(); ok {
+		_spec.SetField(movie.FieldOnlineSource, field.TypeString, value)
+		_node.OnlineSource = value
+	}
+	if value, ok := _c.mutation.OnlineURL(); ok {
+		_spec.SetField(movie.FieldOnlineURL, field.TypeString, value)
+		_node.OnlineURL = value
+	}
+	if value, ok := _c.mutation.StreamURL(); ok {
+		_spec.SetField(movie.FieldStreamURL, field.TypeString, value)
+		_node.StreamURL = value
 	}
 	if value, ok := _c.mutation.ScrapeStatus(); ok {
 		_spec.SetField(movie.FieldScrapeStatus, field.TypeEnum, value)
@@ -1087,6 +1162,42 @@ func (u *MovieUpsert) ClearMetadataSnapshot() *MovieUpsert {
 	return u
 }
 
+// SetOnlineSource sets the "online_source" field.
+func (u *MovieUpsert) SetOnlineSource(v string) *MovieUpsert {
+	u.Set(movie.FieldOnlineSource, v)
+	return u
+}
+
+// UpdateOnlineSource sets the "online_source" field to the value that was provided on create.
+func (u *MovieUpsert) UpdateOnlineSource() *MovieUpsert {
+	u.SetExcluded(movie.FieldOnlineSource)
+	return u
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (u *MovieUpsert) SetOnlineURL(v string) *MovieUpsert {
+	u.Set(movie.FieldOnlineURL, v)
+	return u
+}
+
+// UpdateOnlineURL sets the "online_url" field to the value that was provided on create.
+func (u *MovieUpsert) UpdateOnlineURL() *MovieUpsert {
+	u.SetExcluded(movie.FieldOnlineURL)
+	return u
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (u *MovieUpsert) SetStreamURL(v string) *MovieUpsert {
+	u.Set(movie.FieldStreamURL, v)
+	return u
+}
+
+// UpdateStreamURL sets the "stream_url" field to the value that was provided on create.
+func (u *MovieUpsert) UpdateStreamURL() *MovieUpsert {
+	u.SetExcluded(movie.FieldStreamURL)
+	return u
+}
+
 // SetScrapeStatus sets the "scrape_status" field.
 func (u *MovieUpsert) SetScrapeStatus(v movie.ScrapeStatus) *MovieUpsert {
 	u.Set(movie.FieldScrapeStatus, v)
@@ -1533,6 +1644,48 @@ func (u *MovieUpsertOne) UpdateMetadataSnapshot() *MovieUpsertOne {
 func (u *MovieUpsertOne) ClearMetadataSnapshot() *MovieUpsertOne {
 	return u.Update(func(s *MovieUpsert) {
 		s.ClearMetadataSnapshot()
+	})
+}
+
+// SetOnlineSource sets the "online_source" field.
+func (u *MovieUpsertOne) SetOnlineSource(v string) *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetOnlineSource(v)
+	})
+}
+
+// UpdateOnlineSource sets the "online_source" field to the value that was provided on create.
+func (u *MovieUpsertOne) UpdateOnlineSource() *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateOnlineSource()
+	})
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (u *MovieUpsertOne) SetOnlineURL(v string) *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetOnlineURL(v)
+	})
+}
+
+// UpdateOnlineURL sets the "online_url" field to the value that was provided on create.
+func (u *MovieUpsertOne) UpdateOnlineURL() *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateOnlineURL()
+	})
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (u *MovieUpsertOne) SetStreamURL(v string) *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetStreamURL(v)
+	})
+}
+
+// UpdateStreamURL sets the "stream_url" field to the value that was provided on create.
+func (u *MovieUpsertOne) UpdateStreamURL() *MovieUpsertOne {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateStreamURL()
 	})
 }
 
@@ -2150,6 +2303,48 @@ func (u *MovieUpsertBulk) UpdateMetadataSnapshot() *MovieUpsertBulk {
 func (u *MovieUpsertBulk) ClearMetadataSnapshot() *MovieUpsertBulk {
 	return u.Update(func(s *MovieUpsert) {
 		s.ClearMetadataSnapshot()
+	})
+}
+
+// SetOnlineSource sets the "online_source" field.
+func (u *MovieUpsertBulk) SetOnlineSource(v string) *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetOnlineSource(v)
+	})
+}
+
+// UpdateOnlineSource sets the "online_source" field to the value that was provided on create.
+func (u *MovieUpsertBulk) UpdateOnlineSource() *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateOnlineSource()
+	})
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (u *MovieUpsertBulk) SetOnlineURL(v string) *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetOnlineURL(v)
+	})
+}
+
+// UpdateOnlineURL sets the "online_url" field to the value that was provided on create.
+func (u *MovieUpsertBulk) UpdateOnlineURL() *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateOnlineURL()
+	})
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (u *MovieUpsertBulk) SetStreamURL(v string) *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.SetStreamURL(v)
+	})
+}
+
+// UpdateStreamURL sets the "stream_url" field to the value that was provided on create.
+func (u *MovieUpsertBulk) UpdateStreamURL() *MovieUpsertBulk {
+	return u.Update(func(s *MovieUpsert) {
+		s.UpdateStreamURL()
 	})
 }
 

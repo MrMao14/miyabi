@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -12,6 +13,7 @@ import { apiDelete, apiGet } from '@/api/client'
 import { historyKeys } from '@/api/keys'
 import { libraryKeys, type LibraryEntity } from '@/api/library'
 import { refreshQueries } from '@/api/query-refresh'
+import { totalPages } from '@/lib/pagination'
 
 export const HISTORY_PAGE_SIZE = 20
 
@@ -56,6 +58,17 @@ export function historyPageOptions(page: number) {
 
 export function useHistory(page: number) {
   return useQuery(historyPageOptions(page))
+}
+
+export function useInfiniteHistory() {
+  return useInfiniteQuery({
+    queryKey: [...historyKeys.all, 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<WatchHistoryPage>('/api/history', { page: pageParam }, signal),
+    getNextPageParam: last =>
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined
+  })
 }
 
 export function useDeleteHistory() {

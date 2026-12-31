@@ -266,7 +266,7 @@ func removeUnreferencedMovies(ctx context.Context, tx *ent.Tx, ids []int) ([]str
 	for start := 0; start < len(ids); start += 500 {
 		batchIDs := ids[start:min(start+500, len(ids))]
 		records, err := tx.Movie.Query().Where(
-			movie.IDIn(batchIDs...), movie.Not(movie.HasFiles()),
+			movie.IDIn(batchIDs...), movie.Not(movie.HasFiles()), movie.OnlineURLEQ(""),
 		).Select(movie.FieldID, movie.FieldCode).All(ctx)
 		if err != nil {
 			return nil, nil, fmt.Errorf("find unreferenced movies: %w", err)
@@ -301,7 +301,7 @@ func removeUnreferencedMovies(ctx context.Context, tx *ent.Tx, ids []int) ([]str
 			removedSubtitles[code] = append(removedSubtitles[code], name)
 		}
 		_, err = tx.Movie.Delete().Where(
-			movie.IDIn(batchIDs...), movie.Not(movie.HasFiles()),
+			movie.IDIn(removeIDs...), movie.Not(movie.HasFiles()), movie.OnlineURLEQ(""),
 		).Exec(ctx)
 		if err != nil {
 			return nil, nil, fmt.Errorf("remove movies without files: %w", err)

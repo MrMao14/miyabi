@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -9,6 +10,7 @@ import {
 import { actorKeys, SUBSCRIPTION_PAGE_SIZE, subscriptionKeys, type SubscriptionKind } from './keys'
 import { apiDelete, apiGet, apiPost } from './client'
 import { refreshQueries } from './query-refresh'
+import { totalPages } from '@/lib/pagination'
 
 export type { SubscriptionKind }
 
@@ -107,6 +109,21 @@ export function useActorFeed(actorID: number | null, page = 1) {
     ...listOptions,
     queryKey: subscriptionKeys.feed(actorID, page),
     queryFn: ({ signal }) => apiGet<ActorFeedPage>(url, { page }, signal)
+  })
+}
+
+export function useInfiniteActorFeed(actorID: number | null) {
+  const url = actorID
+    ? `/api/subscriptions/actors/${actorID}/feed`
+    : '/api/subscriptions/actors/feed'
+  return useInfiniteQuery({
+    queryKey: [...subscriptionKeys.feed(actorID, 0), 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) => apiGet<ActorFeedPage>(url, { page: pageParam }, signal),
+    getNextPageParam: last =>
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined,
+    staleTime: Infinity,
+    refetchOnMount: 'always'
   })
 }
 

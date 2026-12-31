@@ -28,6 +28,37 @@ type LibraryManager interface {
 	RescrapeMovie(context.Context, int, string) (domain.TaskInfo, error)
 	RescrapeFailed(context.Context) (created, reused, skipped int, err error)
 	FailedRescrapeCount(context.Context) (int, error)
+	RemoveOnlineMovie(context.Context, int) error
+	RandomMovie(context.Context, int) (int, error)
+}
+
+func libraryOnlineMovieRemoveHandler(library LibraryManager) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		uri, ok := bindURI[struct {
+			ID int `uri:"id" binding:"min=1"`
+		}](c)
+		if !ok {
+			return
+		}
+		respond(c, nil, library.RemoveOnlineMovie(c.Request.Context(), uri.ID))
+	}
+}
+
+func libraryRandomMovieHandler(library LibraryManager) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		query, ok := bindQuery[struct {
+			Exclude int `form:"exclude" binding:"omitempty,min=1"`
+		}](c)
+		if !ok {
+			return
+		}
+		id, err := library.RandomMovie(c.Request.Context(), query.Exclude)
+		if err != nil {
+			c.Error(err)
+			return
+		}
+		respond(c, gin.H{"library_id": id}, nil)
+	}
 }
 
 func libraryMovieScrapeHandler(library LibraryManager) gin.HandlerFunc {

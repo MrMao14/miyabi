@@ -3,7 +3,9 @@ package library
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 
+	"github.com/ppxb/miyabi/internal/codeid"
 	"github.com/ppxb/miyabi/internal/domain"
 	"github.com/ppxb/miyabi/internal/ent"
 	"github.com/ppxb/miyabi/internal/ent/file"
@@ -11,8 +13,79 @@ import (
 	"github.com/ppxb/miyabi/internal/ent/predicate"
 	"github.com/ppxb/miyabi/internal/ent/task"
 	"github.com/ppxb/miyabi/internal/library/scan"
+	"github.com/ppxb/miyabi/internal/nfo"
 	"github.com/ppxb/miyabi/internal/tasks"
 )
+
+// RemoveOnlineMovie removes an online-only movie from the library. When the
+// movie also has indexed files, only its online playback source is cleared.
+func (s *Service) RemoveOnlineMovie(ctx context.Context, id int) error {
+	scope, err := s.scope(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := s.database.Movie.Query().
+		Where(movie.IDEQ(id), movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ(""))).
+		Select(movie.FieldID).Only(ctx); err != nil {
+		if ent.IsNotFound(err) {
+			return domain.E(domain.KindNotFound, "影片不存在", err)
+		}
+		return err
+	}
+	hasFiles, err := s.database.File.Query().Where(file.MovieIDEQ(id)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if hasFiles {
+		err = s.database.Movie.UpdateOneID(id).
+			SetOnlineSource("").SetOnlineURL("").SetStreamURL("").Exec(ctx)
+	} else {
+		err = s.database.Movie.DeleteOneID(id).Exec(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if s.tasks != nil {
+		s.tasks.NotifyLibraryChanged()
+	}
+	return nil
+}
+
+// RandomMovie returns a random visible library movie id, optionally excluding
+// one id so a re-roll does not repeat the current movie.
+func (s *Service) RandomMovie(ctx context.Context, excludeID int) (int, error) {
+	sources, err := s.enabledSources(ctx)
+	if err != nil {
+		return 0, err
+	}
+	base := movie.Or(movie.HasFilesWith(sources.fileScope("")), movie.OnlineURLNEQ(""))
+	where := base
+	if excludeID > 0 {
+		where = movie.And(base, movie.IDNEQ(excludeID))
+	}
+	total, err := s.database.Movie.Query().Where(where).Count(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if total == 0 && excludeID > 0 {
+		where = base
+		total, err = s.database.Movie.Query().Where(where).Count(ctx)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if total == 0 {
+		return 0, domain.E(domain.KindNotFound, "媒体库中暂无影片", nil)
+	}
+	ids, err := s.database.Movie.Query().Where(where).Order(movie.ByID()).Offset(rand.IntN(total)).Limit(1).IDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, domain.E(domain.KindNotFound, "媒体库中暂无影片", nil)
+	}
+	return ids[0], nil
+}
 
 func (s *Service) RescrapeMovie(ctx context.Context, id int, code string) (domain.TaskInfo, error) {
 	sources, err := s.enabledSources(ctx)
@@ -23,6 +96,16 @@ func (s *Service) RescrapeMovie(ctx context.Context, id int, code string) (domai
 		Select(file.FieldAccountID, file.FieldRootID).Order(file.ByID()).All(ctx)
 	if err != nil {
 		return domain.TaskInfo{}, err
+	}
+	if len(files) == 0 {
+		record, getErr := s.database.Movie.Query().Where(movie.IDEQ(id)).
+			Select(movie.FieldID, movie.FieldCode, movie.FieldOnlineURL).Only(ctx)
+		if getErr == nil && record.OnlineURL != "" {
+			return s.rescrapeOnlineMovie(ctx, record.ID, record.Code, code)
+		}
+		if getErr != nil && !ent.IsNotFound(getErr) {
+			return domain.TaskInfo{}, getErr
+		}
 	}
 	source, ok := sources.rescrapeSource(files)
 	if !ok {
@@ -217,6 +300,74 @@ func createRescrapeWorkflow(ctx context.Context, tx *ent.Tx, source domain.Libra
 		return nil, fmt.Errorf("create bulk rescrape workflow: %w", err)
 	}
 	return parent, nil
+}
+
+// rescrapeOnlineMovie refreshes an online-only movie synchronously and records
+// the outcome as a completed scan task so the task list and toasts show it.
+// A non-empty requested code corrects the movie number first, matching the
+// file-backed correction flow.
+func (s *Service) rescrapeOnlineMovie(ctx context.Context, id int, currentCode, requested string) (domain.TaskInfo, error) {
+	if s.onlineScraper == nil {
+		return domain.TaskInfo{}, domain.E(domain.KindInvalid, "在线影片刮削服务未配置", nil)
+	}
+	if requested != "" && !codeid.Valid(requested) {
+		return domain.TaskInfo{}, domain.E(domain.KindInvalid, "请输入有效的影片番号", nil)
+	}
+	requested = codeid.Normalize(requested)
+	if requested != "" && requested != currentCode {
+		duplicate, err := s.database.Movie.Query().Where(movie.CodeEQ(requested), movie.IDNEQ(id)).Exist(ctx)
+		if err != nil {
+			return domain.TaskInfo{}, err
+		}
+		if duplicate {
+			return domain.TaskInfo{}, domain.E(domain.KindConflict, "该番号已存在于媒体库，请检查后重试", nil)
+		}
+		if err := ent.WithTx(ctx, s.database, func(tx *ent.Tx) error {
+			return tx.Movie.UpdateOneID(id).
+				SetCode(requested).SetManualCode(requested).SetMetadata(&nfo.Movie{Code: requested}).
+				SetScrapeStatus(movie.ScrapeStatusPending).
+				ClearActors().ClearTags().ClearCover().ClearPoster().SetFanarts([]string{}).
+				ClearReleaseDate().ClearDuration().ClearRating().
+				ClearDirectorID().ClearDirectorName().ClearMakerID().ClearMakerName().
+				ClearSeriesID().ClearSeriesName().Exec(ctx)
+		}); err != nil {
+			return domain.TaskInfo{}, err
+		}
+		currentCode = requested
+	}
+	status := task.StatusDone
+	var taskError *string
+	if err := s.onlineScraper.ScrapeOnlineMovie(ctx, id, true, nil); err != nil {
+		status = task.StatusFailed
+		message := domain.PublicMessage(err)
+		if message == "" || message == "内部服务错误" {
+			message = err.Error()
+		}
+		taskError = &message
+	}
+	payload, err := tasks.EncodePayload(domain.ScanPayload{
+		MovieID: id, Code: currentCode, Scan: domain.ScanProgress{Stage: "done"},
+	})
+	if err != nil {
+		return domain.TaskInfo{}, err
+	}
+	create := s.database.Task.Create().SetType(tasks.KindScan.String()).SetStatus(status).SetPayload(payload)
+	if status == task.StatusDone {
+		create.SetProgress(100)
+	}
+	if taskError != nil {
+		create.SetError(*taskError)
+	}
+	record, err := create.Save(ctx)
+	if err != nil {
+		return domain.TaskInfo{}, fmt.Errorf("record online rescrape task: %w", err)
+	}
+	infos, err := s.Workflows(ctx, []*ent.Task{record})
+	if err != nil {
+		return domain.TaskInfo{}, err
+	}
+	s.tasks.NotifyLibraryChanged()
+	return infos[0], nil
 }
 
 func (sources librarySources) rescrapeSource(files []*ent.File) (domain.LibrarySource, bool) {

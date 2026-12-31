@@ -56,6 +56,7 @@ export function MovieHero({ movie }: { movie: DiscoverMovieDetail | LibraryMovie
                 <Badge variant={movie.scrape_status === 'done' ? 'library' : 'secondary'}>
                   {SCRAPE_STATUS_LABELS[movie.scrape_status]}
                 </Badge>
+                {movie.online_url ? <Badge variant="outline">在线播放</Badge> : null}
                 <PlayMovieButton libraryId={movie.library_id} />
               </>
             ) : (

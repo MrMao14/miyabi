@@ -1,8 +1,10 @@
 import { CaptionsIcon, CopyIcon, InfoIcon, PencilIcon, PlayIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { useContext, useEffect, useId, useState } from 'react'
+import { toast } from 'sonner'
 
 import { describeApiError } from '@/api/client'
-import { useRescrapeLibraryMovie, type LibraryMovie } from '@/api/library'
+import { useRemoveOnlineMovie, useRescrapeLibraryMovie, type LibraryMovie } from '@/api/library'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { InlineError } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -34,22 +36,24 @@ export function LibraryMovieActions({
   onIdle,
   onRemoveHistory
 }: {
-  movie: Pick<LibraryMovie, 'id' | 'code'>
+  movie: Pick<LibraryMovie, 'id' | 'code' | 'online_url'>
   menuOpen: boolean
   onIdle: () => void
   onRemoveHistory?: () => void
 }) {
   const openMovie = useContext(MovieDetailDialogContext)
   const [dialog, setDialog] = useState<'correction' | 'subtitles' | null>(null)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const scrape = useRescrapeLibraryMovie(movie.id)
+  const removeOnline = useRemoveOnlineMovie()
   const notifyScan = useNotifyScanTask()
   const busy = scrape.isPending
   const [launchingExternal, setLaunchingExternal] = useState(false)
 
   // Menu selection closes the popup before dialogs and mutation callbacks finish.
   useEffect(() => {
-    if (!menuOpen && !dialog && !busy && !launchingExternal) onIdle()
-  }, [menuOpen, dialog, busy, launchingExternal, onIdle])
+    if (!menuOpen && !dialog && !confirmRemove && !busy && !launchingExternal) onIdle()
+  }, [menuOpen, dialog, confirmRemove, busy, launchingExternal, onIdle])
 
   async function playWithExternalPlayer() {
     if (launchingExternal) return
@@ -95,14 +99,22 @@ export function LibraryMovieActions({
           <CaptionsIcon />
           字幕下载
         </ContextMenuItem>
-        <ContextMenuItem disabled={launchingExternal} onClick={() => void playWithExternalPlayer()}>
-          {externalPlayerName() ? <PlayIcon /> : <CopyIcon />}
-          {externalPlayerPlayLabel()}
-        </ContextMenuItem>
+        {movie.online_url ? null : (
+          <ContextMenuItem disabled={launchingExternal} onClick={() => void playWithExternalPlayer()}>
+            {externalPlayerName() ? <PlayIcon /> : <CopyIcon />}
+            {externalPlayerPlayLabel()}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onClick={() => openMovie?.({ libraryId: movie.id, code: movie.code })}>
           <InfoIcon />
           查看详情
         </ContextMenuItem>
+        {movie.online_url ? (
+          <ContextMenuItem variant="destructive" onClick={() => setConfirmRemove(true)}>
+            <Trash2Icon />
+            移除在线影片
+          </ContextMenuItem>
+        ) : null}
         {onRemoveHistory ? (
           <ContextMenuItem variant="destructive" onClick={onRemoveHistory}>
             <Trash2Icon />
@@ -116,6 +128,23 @@ export function LibraryMovieActions({
       {dialog === 'correction' ? (
         <CorrectionDialog movie={movie} scrape={scrape} onClosed={() => setDialog(null)} />
       ) : null}
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title="移除在线影片"
+        description={`将把「${movie.code}」从媒体库移除；如果该影片同时有本地文件，只清除在线播放来源。`}
+        confirmLabel="移除"
+        pending={removeOnline.isPending}
+        onConfirm={() =>
+          removeOnline.mutate(movie.id, {
+            onSuccess: () => {
+              setConfirmRemove(false)
+              toast.success('已移除在线影片')
+            },
+            onError: error => toast.error(describeApiError(error))
+          })
+        }
+      />
     </>
   )
 }
@@ -125,7 +154,7 @@ function CorrectionDialog({
   scrape,
   onClosed
 }: {
-  movie: Pick<LibraryMovie, 'id' | 'code'>
+  movie: Pick<LibraryMovie, 'id' | 'code' | 'online_url'>
   scrape: ReturnType<typeof useRescrapeLibraryMovie>
   onClosed: () => void
 }) {

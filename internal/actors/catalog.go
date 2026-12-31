@@ -23,7 +23,8 @@ import (
 )
 
 // moviePredicate returns the library visibility scope as a movie predicate, or
-// nil when no scope is bound.
+// nil when no scope is bound. Online movies without indexed files (MissAV
+// imports) are visible like in the library lists.
 func (s *Service) moviePredicate(ctx context.Context) (predicate.Movie, error) {
 	if s.fileScope == nil {
 		return nil, nil
@@ -35,7 +36,7 @@ func (s *Service) moviePredicate(ctx context.Context) (predicate.Movie, error) {
 	if files == nil {
 		return nil, nil
 	}
-	return movie.HasFilesWith(files), nil
+	return movie.Or(movie.HasFilesWith(files), movie.OnlineURLNEQ("")), nil
 }
 
 // CatalogSortMovieCount orders the catalog by library work count, descending.

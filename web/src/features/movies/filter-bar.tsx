@@ -24,7 +24,8 @@ const SOURCE_OPTIONS = [
   { value: '115', label: providerLabel('115') },
   { value: 'guangya', label: providerLabel('guangya') },
   { value: 'pikpak', label: providerLabel('pikpak') },
-  { value: 'local', label: '本地' }
+  { value: 'local', label: '本地' },
+  { value: 'missav', label: 'MissAV 在线' }
 ] as const
 
 const STATUS_OPTIONS = [

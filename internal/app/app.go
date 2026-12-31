@@ -32,6 +32,7 @@ import (
 	"github.com/ppxb/miyabi/internal/maintenance"
 	"github.com/ppxb/miyabi/internal/metadata"
 	"github.com/ppxb/miyabi/internal/metadata/providers"
+	"github.com/ppxb/miyabi/internal/missav"
 	"github.com/ppxb/miyabi/internal/monitor"
 	"github.com/ppxb/miyabi/internal/network"
 	"github.com/ppxb/miyabi/internal/netx"
@@ -80,6 +81,7 @@ type App struct {
 	export      *export.Manager
 	actorsSvc   *actors.Service
 	maintenance *maintenance.Service
+	missav      *missav.Service
 }
 
 // New initializes all services, database connections, and registers task handlers.
@@ -277,6 +279,13 @@ func New(ctx context.Context, cfg *config.Config, logger *slog.Logger) (_ *App, 
 	scrapeSvc := scrape.New(store.Client, driveSvc, metadataSvc, images, taskSvc, scrape.Dependencies{
 		ExportManager: exportMgr, MediaNotifier: servers, Subtitles: subtitleSvc, Merger: actorsSvc,
 	})
+	missavSvc, err := missav.New(store.Client, networkSvc.ProxyManager(), scrapeSvc, taskSvc)
+	if err != nil {
+		return nil, fmt.Errorf("initialize MissAV service: %w", err)
+	}
+	cleanup = append(cleanup, missavSvc.Close)
+	libSvc.SetOnlineScraper(scrapeSvc)
+	playSvc.SetOnlineMedia(missavSvc)
 	maintenanceSvc, err := maintenance.New(cfg.DataDir, store.Client, images, scrapeSvc)
 	if err != nil {
 		return nil, fmt.Errorf("initialize maintenance service: %w", err)
@@ -309,6 +318,7 @@ func New(ctx context.Context, cfg *config.Config, logger *slog.Logger) (_ *App, 
 		MediaServers:   servers,
 		Server:         servers,
 		JavDB:          catalogueSvc,
+		Missav:         missavSvc,
 		Sources:        sourceSvc,
 		Actors:         actorsSvc,
 		Subtitles:      subtitleSvc,
@@ -341,6 +351,7 @@ func New(ctx context.Context, cfg *config.Config, logger *slog.Logger) (_ *App, 
 		export:      exportMgr,
 		actorsSvc:   actorsSvc,
 		maintenance: maintenanceSvc,
+		missav:      missavSvc,
 	}, nil
 }
 
@@ -494,6 +505,7 @@ func (a *App) Run(ctx context.Context) error {
 
 // Close releases resources held by the application.
 func (a *App) Close() error {
+	a.missav.Close()
 	a.offline.Close()
 	a.servers.Close()
 	a.metadata.Close()

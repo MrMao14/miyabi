@@ -47,15 +47,11 @@ function ActorStats({ actor }: { actor: ReturnType<typeof useActorDetail>['data'
 
 export function ActorDetailPage({
   actorKey,
-  worksPage,
   worksFilter = 'all',
-  onWorksPageChange,
   onWorksFilterChange
 }: {
   actorKey: string
-  worksPage: number
   worksFilter?: ActorWorksFilter
-  onWorksPageChange: (page: number, options?: { replace?: boolean }) => void
   onWorksFilterChange?: (filter: ActorWorksFilter) => void
 }) {
   const detail = useActorDetail(actorKey)
@@ -173,9 +169,7 @@ export function ActorDetailPage({
 
       <ActorWorksSection
         actorKey={actor.key}
-        page={worksPage}
         filter={worksFilter}
-        onPageChange={onWorksPageChange}
         onFilterChange={onWorksFilterChange}
       />
     </AppPage>

@@ -72,6 +72,15 @@ func (Movie) Fields() []ent.Field {
 			Default(func() []string { return []string{} }),
 		field.JSON("metadata", &nfo.Movie{}).Optional(),
 		field.JSON("metadata_snapshot", &domain.MetadataSnapshot{}).Optional(),
+		field.String("online_source").
+			Default("").
+			Comment("Online source identifier (e.g. missav) for movies without indexed files."),
+		field.String("online_url").
+			Default("").
+			Comment("Online playback page URL for movies without indexed files."),
+		field.String("stream_url").
+			Default("").
+			Comment("Resolved HLS playlist URL for online movies."),
 		field.Enum("scrape_status").
 			Values("pending", "done", "failed").
 			Default("pending"),

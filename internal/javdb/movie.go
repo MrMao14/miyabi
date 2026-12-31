@@ -40,6 +40,14 @@ func movieFromWire(ctx context.Context, source wireMovie) (domain.Movie, error) 
 	if code == "" {
 		return domain.Movie{}, errors.New("missing number")
 	}
+	thumbnail := javdbImageURL(source.ThumbURL)
+	cover := javdbImageURL(source.CoverURL)
+	if cover == "" {
+		cover = thumbnail
+	}
+	if thumbnail == "" {
+		thumbnail = cover
+	}
 
 	movie := domain.Movie{
 		Sources:      []domain.SourceID{{Provider: "javdb", ID: source.ID}},
@@ -52,8 +60,8 @@ func movieFromWire(ctx context.Context, source wireMovie) (domain.Movie, error) 
 		ReleaseDate:   source.ReleaseDate,
 		Duration:      source.Duration,
 		Rating:        float64(source.Score),
-		Thumbnail:     javdbImageURL(source.ThumbURL),
-		Cover:         javdbImageURL(source.CoverURL),
+		Thumbnail:     thumbnail,
+		Cover:         cover,
 		PreviewVideo:  source.PreviewVideoURL,
 		MagnetsCount:  source.MagnetsCount,
 		HasSubtitle:   source.HasCNSub,

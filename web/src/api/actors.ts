@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient
@@ -8,6 +9,7 @@ import {
 
 import { apiGet, apiPost } from '@/api/client'
 import { actorKeys, subscriptionKeys } from '@/api/keys'
+import { totalPages } from '@/lib/pagination'
 
 export type ActorSource = {
   provider: string
@@ -135,6 +137,38 @@ export function useActorCatalog(params: {
   return useQuery(actorCatalogOptions(params))
 }
 
+export function useInfiniteActorCatalog(params: {
+  q?: string
+  follow?: ActorFollowFilter
+  sort?: ActorSort
+}) {
+  return useInfiniteQuery({
+    queryKey: [
+      ...actorKeys.catalog(
+        params.q ?? '',
+        params.follow ?? '',
+        0,
+        params.sort === 'movie_count' ? params.sort : ''
+      ),
+      'infinite'
+    ] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<ActorPage>(
+        '/api/actors',
+        {
+          q: params.q,
+          follow: params.follow,
+          sort: params.sort === 'movie_count' ? params.sort : undefined,
+          page: pageParam
+        },
+        signal
+      ),
+    getNextPageParam: last =>
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined
+  })
+}
+
 export function actorDetailOptions(key: string) {
   return queryOptions({
     queryKey: actorKeys.detail(key),
@@ -174,4 +208,19 @@ export function actorWorksOptions(key: string, page = 1, filter: ActorWorksFilte
 
 export function useActorWorks(key: string, page = 1, filter: ActorWorksFilter = 'all') {
   return useQuery(actorWorksOptions(key, page, filter))
+}
+
+export function useInfiniteActorWorks(key: string, filter: ActorWorksFilter = 'all') {
+  return useInfiniteQuery({
+    queryKey: [...actorKeys.works(key, 0, filter), 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<ActorWorksPage>(
+        `/api/actors/${key}/works`,
+        { page: pageParam, limit: ACTOR_WORKS_PAGE_SIZE, ...(filter === 'all' ? {} : { filter }) },
+        signal
+      ),
+    getNextPageParam: last =>
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined
+  })
 }

@@ -63,6 +63,12 @@ type Movie struct {
 	Metadata *nfo.Movie `json:"metadata,omitempty"`
 	// MetadataSnapshot holds the value of the "metadata_snapshot" field.
 	MetadataSnapshot *domain.MetadataSnapshot `json:"metadata_snapshot,omitempty"`
+	// Online source identifier (e.g. missav) for movies without indexed files.
+	OnlineSource string `json:"online_source,omitempty"`
+	// Online playback page URL for movies without indexed files.
+	OnlineURL string `json:"online_url,omitempty"`
+	// Resolved HLS playlist URL for online movies.
+	StreamURL string `json:"stream_url,omitempty"`
 	// ScrapeStatus holds the value of the "scrape_status" field.
 	ScrapeStatus movie.ScrapeStatus `json:"scrape_status,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -146,7 +152,7 @@ func (*Movie) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case movie.FieldID, movie.FieldDuration:
 			values[i] = new(sql.NullInt64)
-		case movie.FieldCode, movie.FieldManualCode, movie.FieldCanonicalCode, movie.FieldTitle, movie.FieldDirectorID, movie.FieldDirectorName, movie.FieldMakerID, movie.FieldMakerName, movie.FieldSeriesID, movie.FieldSeriesName, movie.FieldCover, movie.FieldPoster, movie.FieldScrapeStatus:
+		case movie.FieldCode, movie.FieldManualCode, movie.FieldCanonicalCode, movie.FieldTitle, movie.FieldDirectorID, movie.FieldDirectorName, movie.FieldMakerID, movie.FieldMakerName, movie.FieldSeriesID, movie.FieldSeriesName, movie.FieldCover, movie.FieldPoster, movie.FieldOnlineSource, movie.FieldOnlineURL, movie.FieldStreamURL, movie.FieldScrapeStatus:
 			values[i] = new(sql.NullString)
 		case movie.FieldCreatedAt, movie.FieldUpdatedAt, movie.FieldReleaseDate:
 			values[i] = new(sql.NullTime)
@@ -314,6 +320,24 @@ func (_m *Movie) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field metadata_snapshot: %w", err)
 				}
 			}
+		case movie.FieldOnlineSource:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field online_source", values[i])
+			} else if value.Valid {
+				_m.OnlineSource = value.String
+			}
+		case movie.FieldOnlineURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field online_url", values[i])
+			} else if value.Valid {
+				_m.OnlineURL = value.String
+			}
+		case movie.FieldStreamURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field stream_url", values[i])
+			} else if value.Valid {
+				_m.StreamURL = value.String
+			}
 		case movie.FieldScrapeStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field scrape_status", values[i])
@@ -465,6 +489,15 @@ func (_m *Movie) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("metadata_snapshot=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MetadataSnapshot))
+	builder.WriteString(", ")
+	builder.WriteString("online_source=")
+	builder.WriteString(_m.OnlineSource)
+	builder.WriteString(", ")
+	builder.WriteString("online_url=")
+	builder.WriteString(_m.OnlineURL)
+	builder.WriteString(", ")
+	builder.WriteString("stream_url=")
+	builder.WriteString(_m.StreamURL)
 	builder.WriteString(", ")
 	builder.WriteString("scrape_status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ScrapeStatus))

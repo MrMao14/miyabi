@@ -389,6 +389,48 @@ func (_u *MovieUpdate) ClearMetadataSnapshot() *MovieUpdate {
 	return _u
 }
 
+// SetOnlineSource sets the "online_source" field.
+func (_u *MovieUpdate) SetOnlineSource(v string) *MovieUpdate {
+	_u.mutation.SetOnlineSource(v)
+	return _u
+}
+
+// SetNillableOnlineSource sets the "online_source" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableOnlineSource(v *string) *MovieUpdate {
+	if v != nil {
+		_u.SetOnlineSource(*v)
+	}
+	return _u
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (_u *MovieUpdate) SetOnlineURL(v string) *MovieUpdate {
+	_u.mutation.SetOnlineURL(v)
+	return _u
+}
+
+// SetNillableOnlineURL sets the "online_url" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableOnlineURL(v *string) *MovieUpdate {
+	if v != nil {
+		_u.SetOnlineURL(*v)
+	}
+	return _u
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (_u *MovieUpdate) SetStreamURL(v string) *MovieUpdate {
+	_u.mutation.SetStreamURL(v)
+	return _u
+}
+
+// SetNillableStreamURL sets the "stream_url" field if the given value is not nil.
+func (_u *MovieUpdate) SetNillableStreamURL(v *string) *MovieUpdate {
+	if v != nil {
+		_u.SetStreamURL(*v)
+	}
+	return _u
+}
+
 // SetScrapeStatus sets the "scrape_status" field.
 func (_u *MovieUpdate) SetScrapeStatus(v movie.ScrapeStatus) *MovieUpdate {
 	_u.mutation.SetScrapeStatus(v)
@@ -758,6 +800,15 @@ func (_u *MovieUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.MetadataSnapshotCleared() {
 		_spec.ClearField(movie.FieldMetadataSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.OnlineSource(); ok {
+		_spec.SetField(movie.FieldOnlineSource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OnlineURL(); ok {
+		_spec.SetField(movie.FieldOnlineURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.StreamURL(); ok {
+		_spec.SetField(movie.FieldStreamURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ScrapeStatus(); ok {
 		_spec.SetField(movie.FieldScrapeStatus, field.TypeEnum, value)
@@ -1344,6 +1395,48 @@ func (_u *MovieUpdateOne) ClearMetadataSnapshot() *MovieUpdateOne {
 	return _u
 }
 
+// SetOnlineSource sets the "online_source" field.
+func (_u *MovieUpdateOne) SetOnlineSource(v string) *MovieUpdateOne {
+	_u.mutation.SetOnlineSource(v)
+	return _u
+}
+
+// SetNillableOnlineSource sets the "online_source" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableOnlineSource(v *string) *MovieUpdateOne {
+	if v != nil {
+		_u.SetOnlineSource(*v)
+	}
+	return _u
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (_u *MovieUpdateOne) SetOnlineURL(v string) *MovieUpdateOne {
+	_u.mutation.SetOnlineURL(v)
+	return _u
+}
+
+// SetNillableOnlineURL sets the "online_url" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableOnlineURL(v *string) *MovieUpdateOne {
+	if v != nil {
+		_u.SetOnlineURL(*v)
+	}
+	return _u
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (_u *MovieUpdateOne) SetStreamURL(v string) *MovieUpdateOne {
+	_u.mutation.SetStreamURL(v)
+	return _u
+}
+
+// SetNillableStreamURL sets the "stream_url" field if the given value is not nil.
+func (_u *MovieUpdateOne) SetNillableStreamURL(v *string) *MovieUpdateOne {
+	if v != nil {
+		_u.SetStreamURL(*v)
+	}
+	return _u
+}
+
 // SetScrapeStatus sets the "scrape_status" field.
 func (_u *MovieUpdateOne) SetScrapeStatus(v movie.ScrapeStatus) *MovieUpdateOne {
 	_u.mutation.SetScrapeStatus(v)
@@ -1743,6 +1836,15 @@ func (_u *MovieUpdateOne) sqlSave(ctx context.Context) (_node *Movie, err error)
 	}
 	if _u.mutation.MetadataSnapshotCleared() {
 		_spec.ClearField(movie.FieldMetadataSnapshot, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.OnlineSource(); ok {
+		_spec.SetField(movie.FieldOnlineSource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OnlineURL(); ok {
+		_spec.SetField(movie.FieldOnlineURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.StreamURL(); ok {
+		_spec.SetField(movie.FieldStreamURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ScrapeStatus(); ok {
 		_spec.SetField(movie.FieldScrapeStatus, field.TypeEnum, value)

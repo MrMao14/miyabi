@@ -102,6 +102,8 @@ export const settingsKeys = {
   subscription: ['settings', 'subscription'] as const,
   javdb: ['settings', 'javdb'] as const,
   javdbStatus: ['settings', 'javdb', 'status'] as const,
+  missav: ['settings', 'missav'] as const,
+  missavImport: ['settings', 'missav', 'import'] as const,
   latestRelease: ['settings', 'latest-release'] as const
 }
 

@@ -9,7 +9,7 @@ export function MovieCard({
   coverOverlay,
   state
 }: {
-  movie: { code: string; cover?: string }
+  movie: { code: string; cover?: string; thumbnail?: string }
   coverOverlay?: ReactNode
   state?: ReactNode
 }) {
@@ -18,7 +18,7 @@ export function MovieCard({
       <div className="relative flex aspect-3/2 items-center justify-center overflow-hidden bg-muted">
         <div className="absolute inset-0">
           {/* 480 matches the cached artwork thumbnail; the proxy scales external covers. */}
-          <MovieCover source={movie.cover ?? ''} width={480} />
+          <MovieCover source={movie.cover || movie.thumbnail || ''} width={480} />
         </div>
         <div className="absolute top-2 left-2 flex max-w-[calc(100%-3.5rem)] flex-wrap gap-1.5">
           <Badge variant="frosted" className="max-w-full">

@@ -19,6 +19,8 @@ type MovieDetail struct {
 	ScrapeStatus movie.ScrapeStatus `json:"scrape_status"`
 	Source       string             `json:"source,omitempty"`
 	FileSources  []string           `json:"file_sources,omitempty"`
+	OnlineSource string             `json:"online_source,omitempty"`
+	OnlineURL    string             `json:"online_url,omitempty"`
 }
 
 // Movie reads saved metadata within the same scope as the library list. Opening
@@ -34,11 +36,16 @@ func (s *Service) Movie(ctx context.Context, id int) (MovieDetail, error) {
 		return MovieDetail{}, err
 	}
 	doc := domain.ValueOrZero(record.Metadata)
-	detail := MovieDetail{LibraryID: record.ID, ScrapeStatus: record.ScrapeStatus}
+	title := doc.Title
+	if title == "" {
+		title = record.Title
+	}
+	detail := MovieDetail{LibraryID: record.ID, ScrapeStatus: record.ScrapeStatus,
+		OnlineSource: record.OnlineSource, OnlineURL: record.OnlineURL}
 	detail.MovieDetail = domain.MovieDetail{
 		Zone: doc.Zone,
 		Movie: domain.Movie{
-			ID: record.Code, Code: record.Code, Title: doc.Title, Plot: doc.Plot,
+			ID: record.Code, Code: record.Code, Title: title, Plot: doc.Plot,
 			ReleaseDate: doc.Premiered, Duration: doc.Runtime,
 			Rating: domain.NormalizeRating10(doc.Rating, doc.RatingMax), RatingMax: 10,
 			RatingSource: doc.RatingSource, FieldSources: doc.FieldSources,
@@ -98,6 +105,12 @@ func (s *Service) Movie(ctx context.Context, id int) (MovieDetail, error) {
 		return MovieDetail{}, err
 	}
 	detail.Source = flags.Source[record.ID]
+	if detail.Source == "" && record.OnlineURL != "" {
+		detail.Source = record.OnlineSource
+		if detail.Source == "" {
+			detail.Source = "missav"
+		}
+	}
 	detail.FileSources = flags.Sources[record.ID]
 	detail.HasSubtitle = flags.HasSubtitle[record.ID]
 	detail.HasUncensored = flags.HasUncensored[record.ID]
@@ -126,7 +139,7 @@ func (s *Service) detailRecord(ctx context.Context, id int, fields ...string) (*
 }
 
 func (s *Service) detailRecordInScope(ctx context.Context, id int, scope predicate.File, fields ...string) (*ent.Movie, error) {
-	query := s.database.Movie.Query().Where(movie.IDEQ(id), movie.HasFilesWith(scope))
+	query := s.database.Movie.Query().Where(movie.IDEQ(id), movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ("")))
 	var record *ent.Movie
 	var err error
 	if len(fields) > 0 {

@@ -9,7 +9,7 @@ export type MoviesFilter = Omit<BrowseLibraryParams, 'page'>
 export type MoviesSearch = {
   q?: string
   sort?: 'recent' | 'rating' | 'release'
-  source?: SourceKind
+  source?: SourceKind | 'missav'
   status?: ScrapeStatus
   actors?: string[]
   makers?: string[]
@@ -30,7 +30,7 @@ export function validateMoviesSearch(search: Record<string, unknown>): MoviesSea
     q: parseSearchText(search.q),
     // 'recent' is the default sort, so it stays out of the URL.
     sort: sort === 'rating' || sort === 'release' ? sort : undefined,
-    source: isSourceKind(source) ? source : undefined,
+    source: isSourceKind(source) || source === 'missav' ? source : undefined,
     status: isScrapeStatus(status) ? status : undefined,
     actors: parseFilterNames(search.actors),
     makers: parseFilterNames(search.makers),

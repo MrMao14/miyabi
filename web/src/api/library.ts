@@ -1,13 +1,14 @@
 import {
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient
 } from '@tanstack/react-query'
 
-import { apiGet, apiPost } from '@/api/client'
+import { apiDelete, apiGet, apiPost } from '@/api/client'
 import type { DiscoverMovieDetail } from '@/api/discover'
 import { libraryKeys } from '@/api/keys'
 import { movieStateKeys } from '@/api/movie-states'
@@ -22,6 +23,7 @@ import {
   type Task
 } from '@/api/tasks'
 import type { ScrapeStatus } from '@/lib/library'
+import { totalPages } from '@/lib/pagination'
 import type { SourceKind } from './sources'
 
 export type { ScrapeStatus } from '@/lib/library'
@@ -52,6 +54,8 @@ export type LibraryMovie = {
   has_uncensored?: boolean
   has_cracked?: boolean
   finished?: boolean
+  online_source?: string
+  online_url?: string
 }
 
 export type LibraryPage = {
@@ -73,7 +77,7 @@ export type LibraryFilterOptions = {
 export type BrowseLibraryParams = {
   q?: string
   sort?: 'recent' | 'rating' | 'release'
-  source?: SourceKind
+  source?: SourceKind | 'missav'
   status?: ScrapeStatus
   actorNames?: string[]
   makerNames?: string[]
@@ -89,13 +93,16 @@ export type LibraryMovieDetail = Omit<DiscoverMovieDetail, 'release_status'> & {
   scrape_status: LibraryMovie['scrape_status']
   source?: string
   file_sources?: string[]
+  online_source?: string
+  online_url?: string
 }
 
-export function useLibraryMovie(id: number) {
+export function useLibraryMovie(id: number | null) {
   return useQuery({
-    queryKey: libraryKeys.detail(id),
+    queryKey: libraryKeys.detail(id ?? 0),
     queryFn: ({ signal }) =>
-      apiGet<LibraryMovieDetail>(`/api/library/movies/${id}`, undefined, signal),
+      apiGet<LibraryMovieDetail>(`/api/library/movies/${id ?? 0}`, undefined, signal),
+    enabled: id !== null && id > 0,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000
   })
@@ -141,6 +148,31 @@ export function browseLibraryMoviesOptions(params: BrowseLibraryParams) {
 
 export function useBrowseLibraryMovies(params: BrowseLibraryParams) {
   return useQuery(browseLibraryMoviesOptions(params))
+}
+
+export function useInfiniteBrowseLibraryMovies(params: Omit<BrowseLibraryParams, 'page'>) {
+  return useInfiniteQuery({
+    queryKey: [...libraryKeys.browse(params), 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<LibraryPage>(
+        '/api/library/browse',
+        {
+          q: params.q,
+          sort: params.sort,
+          source: params.source,
+          status: params.status,
+          actor: params.actorNames,
+          maker: params.makerNames,
+          series: params.seriesNames,
+          page: pageParam,
+          limit: params.limit ?? LIBRARY_PAGE_SIZE
+        },
+        signal
+      ),
+    getNextPageParam: last =>
+      last.page < totalPages(last.total, last.limit) ? last.page + 1 : undefined
+  })
 }
 
 export function useLibraryFilterOptions() {
@@ -212,6 +244,28 @@ export function useRescrapeLibraryMovie(id: number) {
       )
     }
   })
+}
+
+export function useRemoveOnlineMovie() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiDelete<void>(`/api/library/movies/${id}/online`),
+    meta: { errorTitle: '移除在线影片失败' },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: movieStateKeys.all })
+      ])
+    }
+  })
+}
+
+export function fetchRandomLibraryMovie(exclude?: number, signal?: AbortSignal) {
+  return apiGet<{ library_id: number }>(
+    '/api/library/random',
+    exclude ? { exclude } : undefined,
+    signal
+  )
 }
 
 function cacheScanTask(queryClient: QueryClient, task: ScanTask, previous: Task[] | undefined) {

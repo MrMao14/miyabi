@@ -40,6 +40,7 @@ type Dependencies struct {
 	MediaServers   MediaServerManager
 	Server         ServerSettings
 	JavDB          JavDBManager
+	Missav         MissavManager
 	Sources        SourceManager
 	Actors         ActorManager
 	Subtitles      SubtitleManager
@@ -136,6 +137,14 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	settingsAPI.PUT("/javdb", javdbUpdateHandler(deps.JavDB))
 	settingsAPI.POST("/javdb/captcha", javdbCaptchaHandler(deps.JavDB))
 	settingsAPI.POST("/javdb/login", javdbLoginHandler(deps.JavDB))
+	settingsAPI.GET("/missav", missavConfigHandler(deps.Missav))
+	settingsAPI.PUT("/missav", missavConfigUpdateHandler(deps.Missav))
+	settingsAPI.GET("/missav/import", missavImportStatusHandler(deps.Missav))
+	settingsAPI.POST("/missav/import", missavImportStartHandler(deps.Missav))
+	settingsAPI.POST("/missav/import-file", missavImportFileHandler(deps.Missav))
+	settingsAPI.POST("/missav/import-codes", missavImportCodesHandler(deps.Missav))
+	protected.POST("/missav/stream", missavStreamHandler(deps.Missav))
+	protected.POST("/library/online-movies", addOnlineMovieHandler(deps.Missav))
 	settingsAPI.GET("/subscription", subscriptionSettingsGetHandler(deps.Settings))
 	settingsAPI.PUT("/subscription", subscriptionSettingsUpdateHandler(deps.Settings))
 	settingsAPI.GET("/sources", sourceListHandler(deps.Sources))
@@ -154,6 +163,8 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	protected.GET("/library/top-rated", libraryTopRatedHandler(deps.Library))
 	protected.GET("/library/movies/:id", libraryMovieHandler(deps.Library, deps.Catalogue))
 	protected.POST("/library/movies/:id/scrape", libraryMovieScrapeHandler(deps.Library))
+	protected.DELETE("/library/movies/:id/online", libraryOnlineMovieRemoveHandler(deps.Library))
+	protected.GET("/library/random", libraryRandomMovieHandler(deps.Library))
 	protected.GET("/library/movies/:id/previews/:index", libraryPreviewHandler(deps.Library, deps.Metadata, deps.Images))
 	subtitlesAPI := protected.Group("/library/movies/:id/subtitles")
 	subtitlesAPI.GET("", subtitleListHandler(deps.Subtitles))
@@ -296,12 +307,19 @@ func installFrontend(router *gin.Engine, frontend fs.FS) {
 
 // maxRequestBodySize bounds JSON request bodies. Media streams are GET/HEAD and
 // are unaffected; every other route binds small metadata payloads.
-const maxRequestBodySize = 1 << 20
+const (
+	maxRequestBodySize      = 1 << 20
+	maxMissavImportBodySize = 64 << 20
+)
 
 func requestBodyLimitMiddleware(max int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Body != nil {
-			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, max)
+			limit := max
+			if c.Request.URL.Path == missavImportFileRoute {
+				limit = maxMissavImportBodySize
+			}
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		}
 		c.Next()
 	}

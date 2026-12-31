@@ -58,6 +58,7 @@ export function LibraryMovieBadges({
   movie: MovieQuality & {
     source?: string
     file_sources?: string[]
+    online_url?: string
   }
 }) {
   const providers = Array.from(
@@ -65,6 +66,9 @@ export function LibraryMovieBadges({
   ).filter(isPanProvider)
   return (
     <>
+      {movie.source === 'missav' || movie.online_url ? (
+        <Badge variant="frosted">在线播放</Badge>
+      ) : null}
       {providers.map(provider => (
         <Badge key={provider} variant="frosted">
           {providerLabel(provider)}

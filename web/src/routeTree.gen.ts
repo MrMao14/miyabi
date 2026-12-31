@@ -25,6 +25,7 @@ import { Route as SettingsDiagnosticsRouteImport } from './routes/settings.diagn
 import { Route as SettingsDownloadRouteImport } from './routes/settings.download'
 import { Route as SettingsJavdbRouteImport } from './routes/settings.javdb'
 import { Route as SettingsMetadataRouteImport } from './routes/settings.metadata'
+import { Route as SettingsMissavRouteImport } from './routes/settings.missav'
 import { Route as SettingsNetworkRouteImport } from './routes/settings.network'
 import { Route as SettingsOutputsRouteImport } from './routes/settings.outputs'
 import { Route as SettingsSourcesRouteImport } from './routes/settings.sources'
@@ -109,6 +110,11 @@ const SettingsMetadataRoute = SettingsMetadataRouteImport.update({
   path: '/metadata',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsMissavRoute = SettingsMissavRouteImport.update({
+  id: '/missav',
+  path: '/missav',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsNetworkRoute = SettingsNetworkRouteImport.update({
   id: '/network',
   path: '/network',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/settings/download': typeof SettingsDownloadRoute
   '/settings/javdb': typeof SettingsJavdbRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/missav': typeof SettingsMissavRoute
   '/settings/network': typeof SettingsNetworkRoute
   '/settings/outputs': typeof SettingsOutputsRoute
   '/settings/sources': typeof SettingsSourcesRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/settings/download': typeof SettingsDownloadRoute
   '/settings/javdb': typeof SettingsJavdbRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/missav': typeof SettingsMissavRoute
   '/settings/network': typeof SettingsNetworkRoute
   '/settings/outputs': typeof SettingsOutputsRoute
   '/settings/sources': typeof SettingsSourcesRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/settings/download': typeof SettingsDownloadRoute
   '/settings/javdb': typeof SettingsJavdbRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/missav': typeof SettingsMissavRoute
   '/settings/network': typeof SettingsNetworkRoute
   '/settings/outputs': typeof SettingsOutputsRoute
   '/settings/sources': typeof SettingsSourcesRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/settings/download'
     | '/settings/javdb'
     | '/settings/metadata'
+    | '/settings/missav'
     | '/settings/network'
     | '/settings/outputs'
     | '/settings/sources'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/settings/download'
     | '/settings/javdb'
     | '/settings/metadata'
+    | '/settings/missav'
     | '/settings/network'
     | '/settings/outputs'
     | '/settings/sources'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/settings/download'
     | '/settings/javdb'
     | '/settings/metadata'
+    | '/settings/missav'
     | '/settings/network'
     | '/settings/outputs'
     | '/settings/sources'
@@ -380,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsMetadataRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/missav': {
+      id: '/settings/missav'
+      path: '/missav'
+      fullPath: '/settings/missav'
+      preLoaderRoute: typeof SettingsMissavRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/network': {
       id: '/settings/network'
       path: '/network'
@@ -410,6 +429,7 @@ interface SettingsRouteChildren {
   SettingsDownloadRoute: typeof SettingsDownloadRoute
   SettingsJavdbRoute: typeof SettingsJavdbRoute
   SettingsMetadataRoute: typeof SettingsMetadataRoute
+  SettingsMissavRoute: typeof SettingsMissavRoute
   SettingsNetworkRoute: typeof SettingsNetworkRoute
   SettingsOutputsRoute: typeof SettingsOutputsRoute
   SettingsSourcesRoute: typeof SettingsSourcesRoute
@@ -422,6 +442,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsDownloadRoute: SettingsDownloadRoute,
   SettingsJavdbRoute: SettingsJavdbRoute,
   SettingsMetadataRoute: SettingsMetadataRoute,
+  SettingsMissavRoute: SettingsMissavRoute,
   SettingsNetworkRoute: SettingsNetworkRoute,
   SettingsOutputsRoute: SettingsOutputsRoute,
   SettingsSourcesRoute: SettingsSourcesRoute,

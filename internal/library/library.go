@@ -88,6 +88,10 @@ type Movie struct {
 	HasCracked bool `json:"has_cracked,omitempty"`
 	// Finished marks movies whose saved playback position reached the end.
 	Finished bool `json:"finished,omitempty"`
+	// OnlineSource and OnlineURL describe movies played from an online page
+	// instead of an indexed file.
+	OnlineSource string `json:"online_source,omitempty"`
+	OnlineURL    string `json:"online_url,omitempty"`
 }
 
 type Page struct {
@@ -102,7 +106,7 @@ type Page struct {
 type BrowseFilter struct {
 	Query        string
 	Sort         string // "recent" (default), "rating", "release"
-	Source       string // "" (all), "115", "guangya", "pikpak", "local"
+	Source       string // "" (all), "115", "guangya", "pikpak", "local", "missav"
 	ScrapeStatus string // "" (all), "done", "pending", "failed"
 	HighRated    bool
 	ActorNames   []string
@@ -126,19 +130,31 @@ type FilterOptions struct {
 }
 
 type Service struct {
-	database     *ent.Client
-	drive        *drive.Drive
-	tasks        *tasks.Service
-	scanner      *scan.Scanner
-	localScanner *scan.LocalScanner
-	exportMgr    *export.Manager
-	sources      func(context.Context) ([]domain.LibrarySource, error)
-	localSources func(context.Context) ([]domain.LocalScanTarget, error)
-	listingOnce  sync.Once
-	counts       *ttlcache.Cache[string, listingCountEntry]
-	countGroup   singleflight.Group
-	filterGroup  singleflight.Group
-	filterCache  *ttlcache.Cache[string, FilterOptions]
+	database      *ent.Client
+	drive         *drive.Drive
+	tasks         *tasks.Service
+	scanner       *scan.Scanner
+	localScanner  *scan.LocalScanner
+	exportMgr     *export.Manager
+	sources       func(context.Context) ([]domain.LibrarySource, error)
+	localSources  func(context.Context) ([]domain.LocalScanTarget, error)
+	listingOnce   sync.Once
+	counts        *ttlcache.Cache[string, listingCountEntry]
+	countGroup    singleflight.Group
+	filterGroup   singleflight.Group
+	filterCache   *ttlcache.Cache[string, FilterOptions]
+	onlineScraper OnlineScraper
+}
+
+// OnlineScraper refreshes metadata for a movie that has no indexed file.
+type OnlineScraper interface {
+	ScrapeOnlineMovie(ctx context.Context, movieID int, refresh bool, fallbackCover []byte) error
+}
+
+// SetOnlineScraper installs the scraper used when an online-only movie is
+// rescraped. It is set once during startup.
+func (s *Service) SetOnlineScraper(scraper OnlineScraper) {
+	s.onlineScraper = scraper
 }
 
 type Options struct {
@@ -267,7 +283,7 @@ func (s *Service) MatchingMovies(ctx context.Context, codes []string) ([]domain.
 	}
 	records, err := s.database.Movie.Query().Where(
 		movie.CodeIn(codes...),
-		movie.HasFilesWith(scope),
+		movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ("")),
 	).Select(movie.FieldID, movie.FieldCode).All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("query matching movies: %w", err)
@@ -611,6 +627,10 @@ func movieItem(record *ent.Movie) Movie {
 		Maker:    libraryEntity(record.MakerID, record.MakerName), Series: libraryEntity(record.SeriesID, record.SeriesName),
 		Actors: make([]Entity, 0, len(record.Edges.Actors)),
 		Tags:   make([]Tag, 0, len(record.Edges.Tags)), ScrapeStatus: record.ScrapeStatus,
+		OnlineSource: record.OnlineSource, OnlineURL: record.OnlineURL,
+	}
+	if item.Source == "" && record.OnlineURL != "" {
+		item.Source = record.OnlineSource
 	}
 	if record.ReleaseDate != nil {
 		item.ReleaseDate = record.ReleaseDate.Format(time.DateOnly)
@@ -641,7 +661,7 @@ func (s *Service) TopRated(ctx context.Context, limit int) ([]Movie, error) {
 	}
 	scope := sources.fileScope("")
 	records, err := s.database.Movie.Query().
-		Where(movie.HasFilesWith(scope), movie.RatingNotNil(), movie.RatingGT(0)).
+		Where(movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ("")), movie.RatingNotNil(), movie.RatingGT(0)).
 		Select(browseScalarFields...).
 		Order(ent.Desc(movie.FieldRating10), ent.Desc(movie.FieldID)).
 		Limit(limit).
@@ -779,6 +799,7 @@ var browseScalarFields = []string{
 	movie.FieldDuration, movie.FieldRating, movie.FieldRating10,
 	movie.FieldDirectorID, movie.FieldDirectorName, movie.FieldMakerID, movie.FieldMakerName,
 	movie.FieldSeriesID, movie.FieldSeriesName, movie.FieldScrapeStatus,
+	movie.FieldOnlineSource, movie.FieldOnlineURL,
 }
 
 func normalizeSort(value string) string {
@@ -792,7 +813,7 @@ func normalizeSort(value string) string {
 
 func normalizeSource(value string) string {
 	switch value {
-	case "115", "guangya", "pikpak", "local":
+	case "115", "guangya", "pikpak", "local", "missav":
 		return value
 	default:
 		return ""
@@ -823,7 +844,16 @@ func (s *Service) BrowseMovies(ctx context.Context, filter BrowseFilter) (Page, 
 	result := Page{Movies: []Movie{}, Page: filter.Page, Limit: filter.Limit, Source: firstSource(sources.all)}
 	scope := sources.fileScope(filter.Source)
 
-	preds := []predicate.Movie{movie.HasFilesWith(scope)}
+	var inScope predicate.Movie
+	switch filter.Source {
+	case "missav":
+		inScope = movie.OnlineURLNEQ("")
+	case "":
+		inScope = movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ(""))
+	default:
+		inScope = movie.HasFilesWith(scope)
+	}
+	preds := []predicate.Movie{inScope}
 	if q := strings.TrimSpace(filter.Query); q != "" {
 		preds = append(preds, movie.Or(
 			movie.CodeContainsFold(q),
@@ -962,7 +992,7 @@ func (s *Service) loadFilterOptions(ctx context.Context, sources librarySources)
 		Makers: []FilterOption{},
 		Series: []FilterOption{},
 	}
-	movieInScope := movie.HasFilesWith(sources.fileScope(""))
+	movieInScope := movie.Or(movie.HasFilesWith(sources.fileScope("")), movie.OnlineURLNEQ(""))
 
 	actors, err := s.database.Actor.Query().
 		Where(actor.HasMoviesWith(movieInScope)).

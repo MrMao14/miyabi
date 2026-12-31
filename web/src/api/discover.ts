@@ -1,4 +1,10 @@
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient
+} from '@tanstack/react-query'
 
 import { apiGet } from './client'
 import { discoverKeys, findCachedJavdbID, findCachedMovieCard } from './movie-detail-cache'
@@ -164,6 +170,32 @@ export function useDiscoverMovies(params: BrowseMoviesParams) {
   return useQuery(discoverMoviesOptions(params))
 }
 
+export function useInfiniteDiscoverMovies(params: Omit<BrowseMoviesParams, 'page'>) {
+  return useInfiniteQuery({
+    queryKey: [...discoverKeys.movies(params), 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<DiscoverMoviePage>(
+        '/api/discover/movies',
+        {
+          zone: params.zone,
+          entity_type: params.entityType,
+          entity_id: params.entityID,
+          main: params.main,
+          tag_id: params.tagIds,
+          year: params.year,
+          month: params.month,
+          sort: params.sort,
+          order: params.order,
+          page: pageParam,
+          limit: params.limit
+        },
+        signal
+      ),
+    getNextPageParam: (last, pages) => (last.has_more ? pages.length + 1 : undefined)
+  })
+}
+
 export type JavDBSearchParams = {
   q: string
   page: number
@@ -187,6 +219,18 @@ export function useJavDBSearch(params: JavDBSearchParams) {
       return previous?.q === params.q ? previousData : undefined
     },
     staleTime: 60_000
+  })
+}
+
+export function useInfiniteJavDBSearch(q: string, limit?: number) {
+  return useInfiniteQuery({
+    queryKey: [...discoverKeys.search({ q, limit }), 'infinite'] as const,
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet<DiscoverMoviePage>('/api/discover/search', { q, page: pageParam, limit }, signal),
+    enabled: q.length > 0,
+    staleTime: 60_000,
+    getNextPageParam: (last, pages) => (last.has_more ? pages.length + 1 : undefined)
   })
 }
 

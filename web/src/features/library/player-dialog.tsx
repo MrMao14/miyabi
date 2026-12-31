@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 
 import { describeApiError } from '@/api/client'
 import { useLibraryMovie } from '@/api/library'
+import { useMissavConfig } from '@/api/missav'
 import { refreshCardBadges } from '@/api/history'
 import { movieLabels } from '@/api/metadata'
 import { usePlayQualities } from '@/api/play'
@@ -74,8 +75,11 @@ export function LibraryPlayerBody({
   const savedLabel = resumeApplies ? resume?.settings?.quality || 'direct' : 'direct'
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null)
   const effectiveLabel = selectedLabel ?? savedLabel
-  // Local files are served directly by this server and have no 115 renditions.
-  const isLocal = playback.data?.source?.account_id === 'local'
+  // Local files and online streams are served directly by this server and have
+  // no 115 renditions.
+  const isLocal =
+    playback.data?.source?.account_id === 'local' ||
+    playback.data?.source?.provider === 'missav'
   const needsQualities = effectiveLabel !== 'direct' && !isLocal
 
   const qualities = usePlayQualities(
@@ -186,6 +190,15 @@ export function LibraryPlayerBody({
     skin.focus({ preventScroll: true })
   }, [open, playerReady, surfaceRef])
 
+  const missavConfig = useMissavConfig()
+  const backupURL = useMemo(() => {
+    const template = missavConfig.data?.backup_url
+    const code = detail.data?.code
+    if (!template || !code) return ''
+    if (detail.data?.online_source !== 'missav' && !detail.data?.online_url) return ''
+    return template.replaceAll('{code}', code.toLowerCase())
+  }, [missavConfig.data?.backup_url, detail.data?.code, detail.data?.online_source, detail.data?.online_url])
+
   const title = detail.data?.title || detail.data?.code || '播放'
   const hls = source?.type.includes('mpegurl') ?? false
 
@@ -259,13 +272,37 @@ export function LibraryPlayerBody({
             </VideoPlayer>
           </I18nProvider>
         ) : error ? (
-          <InlineError
-            onRetry={() => void playback.refetch()}
-            retrying={playback.isFetching}
-            retryLabel="重试"
-          >
-            播放地址加载失败
-          </InlineError>
+          <div className="flex flex-col items-center gap-3">
+            <InlineError
+              onRetry={() => void playback.refetch()}
+              retrying={playback.isFetching}
+              retryLabel="重试"
+            >
+              播放地址加载失败
+            </InlineError>
+            {detail.data?.online_url ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  window.open(detail.data?.online_url, '_blank', 'noopener,noreferrer')
+                }
+              >
+                前往在线页面播放
+              </Button>
+            ) : null}
+            {backupURL ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => window.open(backupURL, '_blank', 'noopener,noreferrer')}
+              >
+                备用节点播放
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-white/70">
             <Spinner />
@@ -574,7 +611,9 @@ function MovieInfo({
         {movie.origin_title && movie.origin_title !== movie.title ? (
           <p className="text-sm text-muted-foreground">{movie.origin_title}</p>
         ) : null}
-        <ExternalPlayerButton movieId={movieId} code={movie.code} />
+        {movie.online_url ? null : (
+          <ExternalPlayerButton movieId={movieId} code={movie.code} />
+        )}
       </div>
 
       <MovieStats movie={movie} />

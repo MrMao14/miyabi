@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
 import {
+  BookmarkIcon,
   DatabaseIcon,
   DownloadIcon,
   HardDriveIcon,
@@ -24,7 +25,8 @@ const SETTINGS_NAV = [
   { to: '/settings/outputs', label: '输出目标', icon: Share2Icon },
   { to: '/settings/network', label: '网络', icon: NetworkIcon },
   { to: '/settings/download', label: '下载', icon: DownloadIcon },
-  { to: '/settings/javdb', label: 'JavDB', icon: KeyRoundIcon }
+  { to: '/settings/javdb', label: 'JavDB', icon: KeyRoundIcon },
+  { to: '/settings/missav', label: 'MissAV', icon: BookmarkIcon }
 ] as const
 
 export const Route = createFileRoute('/settings')({

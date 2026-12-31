@@ -363,6 +363,9 @@ var (
 		{Name: "fanarts", Type: field.TypeJSON},
 		{Name: "metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "metadata_snapshot", Type: field.TypeJSON, Nullable: true},
+		{Name: "online_source", Type: field.TypeString, Default: ""},
+		{Name: "online_url", Type: field.TypeString, Default: ""},
+		{Name: "stream_url", Type: field.TypeString, Default: ""},
 		{Name: "scrape_status", Type: field.TypeEnum, Enums: []string{"pending", "done", "failed"}, Default: "pending"},
 	}
 	// MoviesTable holds the schema information for the "movies" table.
@@ -394,7 +397,7 @@ var (
 			{
 				Name:    "movie_scrape_status",
 				Unique:  false,
-				Columns: []*schema.Column{MoviesColumns[22]},
+				Columns: []*schema.Column{MoviesColumns[25]},
 			},
 			{
 				Name:    "movie_maker_name",

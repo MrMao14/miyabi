@@ -27,6 +27,19 @@ import (
 const HistoryPageSize = 20
 
 // Resume returns the last saved progress for a movie, if any.
+// onlineMovieFile reports whether fileID is the progress reference of an
+// online-only movie, which has no File row.
+func onlineMovieFile(ctx context.Context, tx *ent.Tx, movieID int, fileID string) (bool, error) {
+	if fileID != OnlineFileID(movieID) {
+		return false, nil
+	}
+	exists, err := tx.Movie.Query().Where(movie.IDEQ(movieID), movie.OnlineURLNEQ("")).Exist(ctx)
+	if err != nil {
+		return false, fmt.Errorf("check online movie: %w", err)
+	}
+	return exists, nil
+}
+
 func (service *Service) Resume(ctx context.Context, movieID int) (*domain.WatchResume, error) {
 	record, err := service.database.WatchHistory.Query().
 		Where(watchhistory.MovieIDEQ(movieID)).
@@ -77,12 +90,18 @@ func (service *Service) SaveProgress(ctx context.Context, movieID int, fileID st
 	query := tx.File.Query().Where(file.MovieIDEQ(movieID)).Select(file.FieldAccountID, file.FieldFileID)
 	record, err := database.ReferencedFile(ctx, query, fileID)
 	if ent.IsNotFound(err) {
-		return domain.E(domain.KindNotFound, "播放文件不存在", nil)
-	}
-	if err != nil {
+		online, onlineErr := onlineMovieFile(ctx, tx, movieID, fileID)
+		if onlineErr != nil {
+			return onlineErr
+		}
+		if !online {
+			return domain.E(domain.KindNotFound, "播放文件不存在", nil)
+		}
+	} else if err != nil {
 		return fmt.Errorf("check playback file: %w", err)
+	} else {
+		fileID = domain.FileReference(record.AccountID, record.FileID)
 	}
-	fileID = domain.FileReference(record.AccountID, record.FileID)
 
 	var merged *domain.PlaybackSettings
 	if settings != nil {
@@ -176,7 +195,7 @@ func (service *Service) History(ctx context.Context, page int) (domain.WatchHist
 		}
 		if scope != nil {
 			fileScope = scope
-			preds = append(preds, watchhistory.HasMovieWith(movie.HasFilesWith(scope)))
+			preds = append(preds, watchhistory.HasMovieWith(movie.Or(movie.HasFilesWith(scope), movie.OnlineURLNEQ(""))))
 		}
 	}
 	query := service.database.WatchHistory.Query().Where(preds...)
@@ -202,7 +221,8 @@ func (service *Service) History(ctx context.Context, page int) (domain.WatchHist
 		ids = append(ids, record.MovieID)
 	}
 	movies, err := service.database.Movie.Query().Where(movie.IDIn(ids...)).
-		Select(movie.FieldID, movie.FieldCode, movie.FieldTitle, movie.FieldCover, movie.FieldPoster, movie.FieldRating10).
+		Select(movie.FieldID, movie.FieldCode, movie.FieldTitle, movie.FieldCover, movie.FieldPoster, movie.FieldRating10,
+			movie.FieldOnlineURL, movie.FieldOnlineSource).
 		WithActors(func(query *ent.ActorQuery) {
 			query.Select(actor.FieldProvider, actor.FieldSourceID, actor.FieldName)
 		}).All(ctx)
@@ -252,10 +272,17 @@ func (service *Service) History(ctx context.Context, page int) (domain.WatchHist
 		for _, person := range item.Edges.Actors {
 			actors = append(actors, domain.Actor{Provider: person.Provider, ID: person.SourceID, Name: person.Name})
 		}
+		source := flags.Source[record.MovieID]
+		if source == "" && item.OnlineURL != "" {
+			source = item.OnlineSource
+			if source == "" {
+				source = OnlineProvider
+			}
+		}
 		result.Items = append(result.Items, domain.WatchHistoryItem{
 			MovieID: item.ID, Code: item.Code, Title: item.Title, Cover: item.Cover, Poster: item.Poster,
 			Rating: item.Rating10,
-			Actors: actors, Source: flags.Source[record.MovieID], FileSources: flags.Sources[record.MovieID], HasSubtitle: flags.HasSubtitle[record.MovieID],
+			Actors: actors, Source: source, FileSources: flags.Sources[record.MovieID], HasSubtitle: flags.HasSubtitle[record.MovieID],
 			WatchedAt: record.WatchedAt, Position: record.Position, Duration: record.Duration,
 		})
 	}

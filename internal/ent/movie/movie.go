@@ -58,6 +58,12 @@ const (
 	FieldMetadata = "metadata"
 	// FieldMetadataSnapshot holds the string denoting the metadata_snapshot field in the database.
 	FieldMetadataSnapshot = "metadata_snapshot"
+	// FieldOnlineSource holds the string denoting the online_source field in the database.
+	FieldOnlineSource = "online_source"
+	// FieldOnlineURL holds the string denoting the online_url field in the database.
+	FieldOnlineURL = "online_url"
+	// FieldStreamURL holds the string denoting the stream_url field in the database.
+	FieldStreamURL = "stream_url"
 	// FieldScrapeStatus holds the string denoting the scrape_status field in the database.
 	FieldScrapeStatus = "scrape_status"
 	// EdgeActors holds the string denoting the actors edge name in mutations.
@@ -129,6 +135,9 @@ var Columns = []string{
 	FieldFanarts,
 	FieldMetadata,
 	FieldMetadataSnapshot,
+	FieldOnlineSource,
+	FieldOnlineURL,
+	FieldStreamURL,
 	FieldScrapeStatus,
 }
 
@@ -176,6 +185,12 @@ var (
 	DefaultRating10 float64
 	// DefaultFanarts holds the default value on creation for the "fanarts" field.
 	DefaultFanarts func() []string
+	// DefaultOnlineSource holds the default value on creation for the "online_source" field.
+	DefaultOnlineSource string
+	// DefaultOnlineURL holds the default value on creation for the "online_url" field.
+	DefaultOnlineURL string
+	// DefaultStreamURL holds the default value on creation for the "stream_url" field.
+	DefaultStreamURL string
 )
 
 // ScrapeStatus defines the type for the "scrape_status" enum field.
@@ -301,6 +316,21 @@ func ByCover(opts ...sql.OrderTermOption) OrderOption {
 // ByPoster orders the results by the poster field.
 func ByPoster(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPoster, opts...).ToFunc()
+}
+
+// ByOnlineSource orders the results by the online_source field.
+func ByOnlineSource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOnlineSource, opts...).ToFunc()
+}
+
+// ByOnlineURL orders the results by the online_url field.
+func ByOnlineURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOnlineURL, opts...).ToFunc()
+}
+
+// ByStreamURL orders the results by the stream_url field.
+func ByStreamURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStreamURL, opts...).ToFunc()
 }
 
 // ByScrapeStatus orders the results by the scrape_status field.

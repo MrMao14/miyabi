@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 
 import { describeApiError } from '@/api/client'
-import { LIBRARY_PAGE_SIZE, useBrowseLibraryMovies } from '@/api/library'
+import { LIBRARY_PAGE_SIZE, useInfiniteBrowseLibraryMovies } from '@/api/library'
 import { AppPage } from '@/components/app-page'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ListPagination } from '@/components/list-pagination'
+import { InfiniteScrollFooter } from '@/components/infinite-scroll-footer'
 import { MovieGridLayout } from '@/components/movie/movie-grid-layout'
 import { MovieGridSkeleton } from '@/components/movie/movie-grid-skeleton'
 import { PageHeader } from '@/components/page-header'
-import { useListPagination } from '@/hooks/use-list-pagination'
 import { LibraryMovieCard } from '@/features/library/movie-card'
 import { LibraryMovieList, LibraryMovieListSkeleton } from '@/features/library/movie-row'
 import { usePlayMovie } from '@/features/library/player-dialog-lazy'
@@ -33,12 +32,8 @@ export function MoviesPage({
   const playMovie = usePlayMovie()
   const [view, setView] = useState<MoviesView>(readMoviesView)
   const filters = useMemo(() => moviesFilterFromSearch(search), [search])
-  const page = search.page ?? 1
-  const movies = useBrowseLibraryMovies({ ...filters, page })
-  const items = movies.data?.movies ?? []
-  const pagination = useListPagination(page, movies.data, movies, (next, options) =>
-    onSearchChange({ ...search, page: next > 1 ? next : undefined }, options)
-  )
+  const movies = useInfiniteBrowseLibraryMovies(filters)
+  const items = useMemo(() => movies.data?.pages.flatMap(page => page.movies) ?? [], [movies.data])
 
   function handleFiltersChange(next: MoviesFilter, options?: { replace?: boolean }) {
     onSearchChange({ ...moviesSearchFromFilter(next), page: undefined }, options)
@@ -63,13 +58,13 @@ export function MoviesPage({
         ) : (
           <MovieGridSkeleton count={LIBRARY_PAGE_SIZE} />
         )
-      ) : movies.isError ? (
+      ) : movies.isError && items.length === 0 ? (
         <ErrorState
           message={describeApiError(movies.error)}
           onRetry={() => void movies.refetch()}
           retrying={movies.isFetching}
         />
-      ) : items.length === 0 && page === 1 ? (
+      ) : items.length === 0 ? (
         <EmptyState title="没有符合条件的影片" />
       ) : (
         <>
@@ -82,7 +77,14 @@ export function MoviesPage({
               ))}
             </MovieGridLayout>
           )}
-          <ListPagination {...pagination} />
+          <InfiniteScrollFooter
+            hasMore={movies.hasNextPage}
+            loading={movies.isFetchingNextPage}
+            onLoadMore={() => void movies.fetchNextPage()}
+            error={movies.isFetchNextPageError}
+            errorMessage={movies.error ? describeApiError(movies.error) : undefined}
+            onRetry={() => void movies.fetchNextPage()}
+          />
         </>
       )}
     </AppPage>

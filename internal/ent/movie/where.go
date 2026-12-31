@@ -145,6 +145,21 @@ func Poster(v string) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldPoster, v))
 }
 
+// OnlineSource applies equality check predicate on the "online_source" field. It's identical to OnlineSourceEQ.
+func OnlineSource(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldOnlineSource, v))
+}
+
+// OnlineURL applies equality check predicate on the "online_url" field. It's identical to OnlineURLEQ.
+func OnlineURL(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldOnlineURL, v))
+}
+
+// StreamURL applies equality check predicate on the "stream_url" field. It's identical to StreamURLEQ.
+func StreamURL(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldStreamURL, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Movie {
 	return predicate.Movie(sql.FieldEQ(FieldCreatedAt, v))
@@ -1293,6 +1308,201 @@ func MetadataSnapshotIsNil() predicate.Movie {
 // MetadataSnapshotNotNil applies the NotNil predicate on the "metadata_snapshot" field.
 func MetadataSnapshotNotNil() predicate.Movie {
 	return predicate.Movie(sql.FieldNotNull(FieldMetadataSnapshot))
+}
+
+// OnlineSourceEQ applies the EQ predicate on the "online_source" field.
+func OnlineSourceEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldOnlineSource, v))
+}
+
+// OnlineSourceNEQ applies the NEQ predicate on the "online_source" field.
+func OnlineSourceNEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldOnlineSource, v))
+}
+
+// OnlineSourceIn applies the In predicate on the "online_source" field.
+func OnlineSourceIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldOnlineSource, vs...))
+}
+
+// OnlineSourceNotIn applies the NotIn predicate on the "online_source" field.
+func OnlineSourceNotIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldOnlineSource, vs...))
+}
+
+// OnlineSourceGT applies the GT predicate on the "online_source" field.
+func OnlineSourceGT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldOnlineSource, v))
+}
+
+// OnlineSourceGTE applies the GTE predicate on the "online_source" field.
+func OnlineSourceGTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldOnlineSource, v))
+}
+
+// OnlineSourceLT applies the LT predicate on the "online_source" field.
+func OnlineSourceLT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldOnlineSource, v))
+}
+
+// OnlineSourceLTE applies the LTE predicate on the "online_source" field.
+func OnlineSourceLTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldOnlineSource, v))
+}
+
+// OnlineSourceContains applies the Contains predicate on the "online_source" field.
+func OnlineSourceContains(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContains(FieldOnlineSource, v))
+}
+
+// OnlineSourceHasPrefix applies the HasPrefix predicate on the "online_source" field.
+func OnlineSourceHasPrefix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasPrefix(FieldOnlineSource, v))
+}
+
+// OnlineSourceHasSuffix applies the HasSuffix predicate on the "online_source" field.
+func OnlineSourceHasSuffix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasSuffix(FieldOnlineSource, v))
+}
+
+// OnlineSourceEqualFold applies the EqualFold predicate on the "online_source" field.
+func OnlineSourceEqualFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEqualFold(FieldOnlineSource, v))
+}
+
+// OnlineSourceContainsFold applies the ContainsFold predicate on the "online_source" field.
+func OnlineSourceContainsFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContainsFold(FieldOnlineSource, v))
+}
+
+// OnlineURLEQ applies the EQ predicate on the "online_url" field.
+func OnlineURLEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldOnlineURL, v))
+}
+
+// OnlineURLNEQ applies the NEQ predicate on the "online_url" field.
+func OnlineURLNEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldOnlineURL, v))
+}
+
+// OnlineURLIn applies the In predicate on the "online_url" field.
+func OnlineURLIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldOnlineURL, vs...))
+}
+
+// OnlineURLNotIn applies the NotIn predicate on the "online_url" field.
+func OnlineURLNotIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldOnlineURL, vs...))
+}
+
+// OnlineURLGT applies the GT predicate on the "online_url" field.
+func OnlineURLGT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldOnlineURL, v))
+}
+
+// OnlineURLGTE applies the GTE predicate on the "online_url" field.
+func OnlineURLGTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldOnlineURL, v))
+}
+
+// OnlineURLLT applies the LT predicate on the "online_url" field.
+func OnlineURLLT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldOnlineURL, v))
+}
+
+// OnlineURLLTE applies the LTE predicate on the "online_url" field.
+func OnlineURLLTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldOnlineURL, v))
+}
+
+// OnlineURLContains applies the Contains predicate on the "online_url" field.
+func OnlineURLContains(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContains(FieldOnlineURL, v))
+}
+
+// OnlineURLHasPrefix applies the HasPrefix predicate on the "online_url" field.
+func OnlineURLHasPrefix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasPrefix(FieldOnlineURL, v))
+}
+
+// OnlineURLHasSuffix applies the HasSuffix predicate on the "online_url" field.
+func OnlineURLHasSuffix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasSuffix(FieldOnlineURL, v))
+}
+
+// OnlineURLEqualFold applies the EqualFold predicate on the "online_url" field.
+func OnlineURLEqualFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEqualFold(FieldOnlineURL, v))
+}
+
+// OnlineURLContainsFold applies the ContainsFold predicate on the "online_url" field.
+func OnlineURLContainsFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContainsFold(FieldOnlineURL, v))
+}
+
+// StreamURLEQ applies the EQ predicate on the "stream_url" field.
+func StreamURLEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEQ(FieldStreamURL, v))
+}
+
+// StreamURLNEQ applies the NEQ predicate on the "stream_url" field.
+func StreamURLNEQ(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldNEQ(FieldStreamURL, v))
+}
+
+// StreamURLIn applies the In predicate on the "stream_url" field.
+func StreamURLIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldIn(FieldStreamURL, vs...))
+}
+
+// StreamURLNotIn applies the NotIn predicate on the "stream_url" field.
+func StreamURLNotIn(vs ...string) predicate.Movie {
+	return predicate.Movie(sql.FieldNotIn(FieldStreamURL, vs...))
+}
+
+// StreamURLGT applies the GT predicate on the "stream_url" field.
+func StreamURLGT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGT(FieldStreamURL, v))
+}
+
+// StreamURLGTE applies the GTE predicate on the "stream_url" field.
+func StreamURLGTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldGTE(FieldStreamURL, v))
+}
+
+// StreamURLLT applies the LT predicate on the "stream_url" field.
+func StreamURLLT(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLT(FieldStreamURL, v))
+}
+
+// StreamURLLTE applies the LTE predicate on the "stream_url" field.
+func StreamURLLTE(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldLTE(FieldStreamURL, v))
+}
+
+// StreamURLContains applies the Contains predicate on the "stream_url" field.
+func StreamURLContains(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContains(FieldStreamURL, v))
+}
+
+// StreamURLHasPrefix applies the HasPrefix predicate on the "stream_url" field.
+func StreamURLHasPrefix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasPrefix(FieldStreamURL, v))
+}
+
+// StreamURLHasSuffix applies the HasSuffix predicate on the "stream_url" field.
+func StreamURLHasSuffix(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldHasSuffix(FieldStreamURL, v))
+}
+
+// StreamURLEqualFold applies the EqualFold predicate on the "stream_url" field.
+func StreamURLEqualFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldEqualFold(FieldStreamURL, v))
+}
+
+// StreamURLContainsFold applies the ContainsFold predicate on the "stream_url" field.
+func StreamURLContainsFold(v string) predicate.Movie {
+	return predicate.Movie(sql.FieldContainsFold(FieldStreamURL, v))
 }
 
 // ScrapeStatusEQ applies the EQ predicate on the "scrape_status" field.

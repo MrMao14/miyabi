@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
+
 import {
   ACTOR_PAGE_SIZE,
-  useActorCatalog,
+  useInfiniteActorCatalog,
   type ActorFollowFilter,
   type ActorSort
 } from '@/api/actors'
@@ -8,12 +10,11 @@ import { describeApiError } from '@/api/client'
 import { AppPage } from '@/components/app-page'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ListPagination } from '@/components/list-pagination'
+import { InfiniteScrollFooter } from '@/components/infinite-scroll-footer'
 import { OptionSelect } from '@/components/option-select'
 import { PageHeader } from '@/components/page-header'
 import { Input } from '@/components/ui/input'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
-import { useListPagination } from '@/hooks/use-list-pagination'
 import { ActorCard, ActorGridLayout } from './actor-card'
 import { ActorGridSkeleton } from './actor-grid-skeleton'
 import type { ActorsSearch } from './search'
@@ -33,23 +34,21 @@ export function ActorsCatalogPage({
   q,
   follow,
   sort,
-  page,
   onSearchChange
 }: {
   q?: string
   follow?: ActorFollowFilter
   sort?: Exclude<ActorSort, 'name'>
-  page: number
   onSearchChange: (next: ActorsSearch, options?: { replace?: boolean }) => void
 }) {
   const [query, setQuery] = useDebouncedSearch(q, next =>
     onSearchChange({ q: next, follow, sort }, { replace: true })
   )
 
-  const catalog = useActorCatalog({ q: q ?? '', follow, sort, page })
-  const items = catalog.data?.actors ?? []
-  const pagination = useListPagination(page, catalog.data, catalog, (next, options) =>
-    onSearchChange({ q, follow, sort, page: next > 1 ? next : undefined }, options)
+  const catalog = useInfiniteActorCatalog({ q: q ?? '', follow, sort })
+  const items = useMemo(
+    () => catalog.data?.pages.flatMap(page => page.actors) ?? [],
+    [catalog.data]
   )
 
   return (
@@ -94,13 +93,13 @@ export function ActorsCatalogPage({
       </div>
       {catalog.isPending ? (
         <ActorGridSkeleton count={ACTOR_PAGE_SIZE} />
-      ) : catalog.isError ? (
+      ) : catalog.isError && items.length === 0 ? (
         <ErrorState
           message={describeApiError(catalog.error)}
           onRetry={() => void catalog.refetch()}
           retrying={catalog.isFetching}
         />
-      ) : items.length === 0 && page === 1 ? (
+      ) : items.length === 0 ? (
         <EmptyState title="没有匹配的演员" />
       ) : (
         <>
@@ -109,7 +108,14 @@ export function ActorsCatalogPage({
               <ActorCard key={actor.key} actor={actor} />
             ))}
           </ActorGridLayout>
-          <ListPagination {...pagination} />
+          <InfiniteScrollFooter
+            hasMore={catalog.hasNextPage}
+            loading={catalog.isFetchingNextPage}
+            onLoadMore={() => void catalog.fetchNextPage()}
+            error={catalog.isFetchNextPageError}
+            errorMessage={catalog.error ? describeApiError(catalog.error) : undefined}
+            onRetry={() => void catalog.fetchNextPage()}
+          />
         </>
       )}
     </AppPage>

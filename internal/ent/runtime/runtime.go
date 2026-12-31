@@ -357,6 +357,18 @@ func init() {
 	movieDescFanarts := movieFields[16].Descriptor()
 	// movie.DefaultFanarts holds the default value on creation for the fanarts field.
 	movie.DefaultFanarts = movieDescFanarts.Default.(func() []string)
+	// movieDescOnlineSource is the schema descriptor for online_source field.
+	movieDescOnlineSource := movieFields[19].Descriptor()
+	// movie.DefaultOnlineSource holds the default value on creation for the online_source field.
+	movie.DefaultOnlineSource = movieDescOnlineSource.Default.(string)
+	// movieDescOnlineURL is the schema descriptor for online_url field.
+	movieDescOnlineURL := movieFields[20].Descriptor()
+	// movie.DefaultOnlineURL holds the default value on creation for the online_url field.
+	movie.DefaultOnlineURL = movieDescOnlineURL.Default.(string)
+	// movieDescStreamURL is the schema descriptor for stream_url field.
+	movieDescStreamURL := movieFields[21].Descriptor()
+	// movie.DefaultStreamURL holds the default value on creation for the stream_url field.
+	movie.DefaultStreamURL = movieDescStreamURL.Default.(string)
 	offlinedownloadMixin := schema.OfflineDownload{}.Mixin()
 	offlinedownloadMixinFields0 := offlinedownloadMixin[0].Fields()
 	_ = offlinedownloadMixinFields0

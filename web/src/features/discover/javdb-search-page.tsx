@@ -1,14 +1,14 @@
-import { useState, type SubmitEvent } from 'react'
+import { useMemo, useState, type SubmitEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { KeyRoundIcon } from 'lucide-react'
 
 import { describeApiError } from '@/api/client'
-import { useJavDBSearch } from '@/api/discover'
+import { useInfiniteJavDBSearch } from '@/api/discover'
 import { useJavDBStatus } from '@/api/javdb'
 import { AppPage } from '@/components/app-page'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ListPagination } from '@/components/list-pagination'
+import { InfiniteScrollFooter } from '@/components/infinite-scroll-footer'
 import { MovieGridSkeleton } from '@/components/movie'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,6 @@ export function JavDBSearchPage({
   const status = useJavDBStatus()
   const authenticated = status.data?.authenticated === true
   const keyword = search.q ?? ''
-  const page = search.page ?? 1
 
   return (
     <AppPage>
@@ -52,11 +51,7 @@ export function JavDBSearchPage({
       ) : !authenticated ? (
         <JavDBLoginPrompt configured={status.data?.configured === true} />
       ) : keyword ? (
-        <JavDBSearchResults
-          keyword={keyword}
-          page={page}
-          onPageChange={next => onSearchChange({ q: keyword, page: next > 1 ? next : undefined })}
-        />
+        <JavDBSearchResults keyword={keyword} />
       ) : (
         <EmptyState title="输入关键词，搜索 JavDB 影片" />
       )}
@@ -114,18 +109,14 @@ function JavDBLoginPrompt({ configured }: { configured: boolean }) {
   )
 }
 
-function JavDBSearchResults({
-  keyword,
-  page,
-  onPageChange
-}: {
-  keyword: string
-  page: number
-  onPageChange: (page: number) => void
-}) {
-  const results = useJavDBSearch({ q: keyword, page, limit: DISCOVER_PAGE_SIZE })
+function JavDBSearchResults({ keyword }: { keyword: string }) {
+  const results = useInfiniteJavDBSearch(keyword, DISCOVER_PAGE_SIZE)
+  const movies = useMemo(
+    () => results.data?.pages.flatMap(page => page.movies) ?? [],
+    [results.data]
+  )
 
-  if (results.isError) {
+  if (results.isError && movies.length === 0) {
     return (
       <ErrorState
         message={describeApiError(results.error)}
@@ -137,18 +128,19 @@ function JavDBSearchResults({
   if (results.isPending) {
     return <MovieGridSkeleton count={DISCOVER_PAGE_SIZE} />
   }
-  const movies = results.data?.movies ?? []
-  if (movies.length === 0 && page === 1) {
+  if (movies.length === 0) {
     return <EmptyState title={`没有找到与「${keyword}」相关的影片`} />
   }
   return (
     <div className="flex flex-1 flex-col gap-6">
       <MovieGrid movies={movies} />
-      <ListPagination
-        page={page}
-        hasMore={results.data?.has_more ?? false}
-        disabled={results.isFetching}
-        onPageChange={onPageChange}
+      <InfiniteScrollFooter
+        hasMore={results.hasNextPage}
+        loading={results.isFetchingNextPage}
+        onLoadMore={() => void results.fetchNextPage()}
+        error={results.isFetchNextPageError}
+        errorMessage={results.error ? describeApiError(results.error) : undefined}
+        onRetry={() => void results.fetchNextPage()}
       />
     </div>
   )

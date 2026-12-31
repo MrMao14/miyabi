@@ -8223,6 +8223,9 @@ type MovieMutation struct {
 	appendfanarts        []string
 	metadata             **nfo.Movie
 	metadata_snapshot    **domain.MetadataSnapshot
+	online_source        *string
+	online_url           *string
+	stream_url           *string
 	scrape_status        *movie.ScrapeStatus
 	clearedFields        map[string]struct{}
 	actors               map[int]struct{}
@@ -9344,6 +9347,114 @@ func (m *MovieMutation) ResetMetadataSnapshot() {
 	delete(m.clearedFields, movie.FieldMetadataSnapshot)
 }
 
+// SetOnlineSource sets the "online_source" field.
+func (m *MovieMutation) SetOnlineSource(s string) {
+	m.online_source = &s
+}
+
+// OnlineSource returns the value of the "online_source" field in the mutation.
+func (m *MovieMutation) OnlineSource() (r string, exists bool) {
+	v := m.online_source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnlineSource returns the old "online_source" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldOnlineSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnlineSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnlineSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnlineSource: %w", err)
+	}
+	return oldValue.OnlineSource, nil
+}
+
+// ResetOnlineSource resets all changes to the "online_source" field.
+func (m *MovieMutation) ResetOnlineSource() {
+	m.online_source = nil
+}
+
+// SetOnlineURL sets the "online_url" field.
+func (m *MovieMutation) SetOnlineURL(s string) {
+	m.online_url = &s
+}
+
+// OnlineURL returns the value of the "online_url" field in the mutation.
+func (m *MovieMutation) OnlineURL() (r string, exists bool) {
+	v := m.online_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnlineURL returns the old "online_url" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldOnlineURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnlineURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnlineURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnlineURL: %w", err)
+	}
+	return oldValue.OnlineURL, nil
+}
+
+// ResetOnlineURL resets all changes to the "online_url" field.
+func (m *MovieMutation) ResetOnlineURL() {
+	m.online_url = nil
+}
+
+// SetStreamURL sets the "stream_url" field.
+func (m *MovieMutation) SetStreamURL(s string) {
+	m.stream_url = &s
+}
+
+// StreamURL returns the value of the "stream_url" field in the mutation.
+func (m *MovieMutation) StreamURL() (r string, exists bool) {
+	v := m.stream_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStreamURL returns the old "stream_url" field's value of the Movie entity.
+// If the Movie object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MovieMutation) OldStreamURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStreamURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStreamURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStreamURL: %w", err)
+	}
+	return oldValue.StreamURL, nil
+}
+
+// ResetStreamURL resets all changes to the "stream_url" field.
+func (m *MovieMutation) ResetStreamURL() {
+	m.stream_url = nil
+}
+
 // SetScrapeStatus sets the "scrape_status" field.
 func (m *MovieMutation) SetScrapeStatus(ms movie.ScrapeStatus) {
 	m.scrape_status = &ms
@@ -9669,7 +9780,7 @@ func (m *MovieMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MovieMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, movie.FieldCreatedAt)
 	}
@@ -9733,6 +9844,15 @@ func (m *MovieMutation) Fields() []string {
 	if m.metadata_snapshot != nil {
 		fields = append(fields, movie.FieldMetadataSnapshot)
 	}
+	if m.online_source != nil {
+		fields = append(fields, movie.FieldOnlineSource)
+	}
+	if m.online_url != nil {
+		fields = append(fields, movie.FieldOnlineURL)
+	}
+	if m.stream_url != nil {
+		fields = append(fields, movie.FieldStreamURL)
+	}
 	if m.scrape_status != nil {
 		fields = append(fields, movie.FieldScrapeStatus)
 	}
@@ -9786,6 +9906,12 @@ func (m *MovieMutation) Field(name string) (ent.Value, bool) {
 		return m.Metadata()
 	case movie.FieldMetadataSnapshot:
 		return m.MetadataSnapshot()
+	case movie.FieldOnlineSource:
+		return m.OnlineSource()
+	case movie.FieldOnlineURL:
+		return m.OnlineURL()
+	case movie.FieldStreamURL:
+		return m.StreamURL()
 	case movie.FieldScrapeStatus:
 		return m.ScrapeStatus()
 	}
@@ -9839,6 +9965,12 @@ func (m *MovieMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldMetadata(ctx)
 	case movie.FieldMetadataSnapshot:
 		return m.OldMetadataSnapshot(ctx)
+	case movie.FieldOnlineSource:
+		return m.OldOnlineSource(ctx)
+	case movie.FieldOnlineURL:
+		return m.OldOnlineURL(ctx)
+	case movie.FieldStreamURL:
+		return m.OldStreamURL(ctx)
 	case movie.FieldScrapeStatus:
 		return m.OldScrapeStatus(ctx)
 	}
@@ -9996,6 +10128,27 @@ func (m *MovieMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMetadataSnapshot(v)
+		return nil
+	case movie.FieldOnlineSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnlineSource(v)
+		return nil
+	case movie.FieldOnlineURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnlineURL(v)
+		return nil
+	case movie.FieldStreamURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStreamURL(v)
 		return nil
 	case movie.FieldScrapeStatus:
 		v, ok := value.(movie.ScrapeStatus)
@@ -10235,6 +10388,15 @@ func (m *MovieMutation) ResetField(name string) error {
 		return nil
 	case movie.FieldMetadataSnapshot:
 		m.ResetMetadataSnapshot()
+		return nil
+	case movie.FieldOnlineSource:
+		m.ResetOnlineSource()
+		return nil
+	case movie.FieldOnlineURL:
+		m.ResetOnlineURL()
+		return nil
+	case movie.FieldStreamURL:
+		m.ResetStreamURL()
 		return nil
 	case movie.FieldScrapeStatus:
 		m.ResetScrapeStatus()

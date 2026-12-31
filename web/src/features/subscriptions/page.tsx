@@ -1,18 +1,21 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo } from 'react'
 
 import { describeApiError } from '@/api/client'
-import { SUBSCRIPTION_PAGE_SIZE, useActorFeed, useSubscriptionTargets } from '@/api/subscriptions'
+import {
+  SUBSCRIPTION_PAGE_SIZE,
+  useInfiniteActorFeed,
+  useSubscriptionTargets
+} from '@/api/subscriptions'
 import { AppPage } from '@/components/app-page'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState, InlineError } from '@/components/error-state'
-import { ListPagination } from '@/components/list-pagination'
+import { InfiniteScrollFooter } from '@/components/infinite-scroll-footer'
 import { MovieGridLayout } from '@/components/movie/movie-grid-layout'
 import { MovieGridSkeleton } from '@/components/movie/movie-grid-skeleton'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useListPagination } from '@/hooks/use-list-pagination'
 import { DiscoverMovieCard } from '@/features/discover/movie-card'
 import { ActorStrip } from './actor-strip'
 
@@ -80,32 +83,19 @@ export function SubscriptionsPage({
             selectedID={selected.id}
             onSelect={actorID => onSearchChange({ actorID })}
           />
-          <ActorFeed
-            key={selected.id}
-            actorID={selected.id}
-            page={invalidActor ? 1 : search.page ?? 1}
-            onSearchChange={onSearchChange}
-          />
+          <ActorFeed key={selected.id} actorID={selected.id} />
         </>
       )}
     </AppPage>
   )
 }
 
-// A new actor gets a fresh query observer. Only pagination keeps previous data.
-function ActorFeed({
-  actorID,
-  page,
-  onSearchChange
-}: {
-  actorID: number
-  page: number
-  onSearchChange: SearchChange
-}) {
-  const feed = useActorFeed(actorID, page)
-  const items = feed.data?.items ?? []
-  const pagination = useListPagination(page, feed.data, feed, (next, options) =>
-    onSearchChange({ actorID, page: next > 1 ? next : undefined }, options)
+// A new actor gets a fresh query observer.
+function ActorFeed({ actorID }: { actorID: number }) {
+  const feed = useInfiniteActorFeed(actorID)
+  const items = useMemo(
+    () => feed.data?.pages.flatMap(page => page.items) ?? [],
+    [feed.data]
   )
   if (feed.isPending) return <MovieGridSkeleton count={SUBSCRIPTION_PAGE_SIZE} />
   if (feed.isError && items.length === 0) {
@@ -117,7 +107,7 @@ function ActorFeed({
       />
     )
   }
-  if (items.length === 0 && page === 1) return <EmptyState title="这位演员暂时没有作品" />
+  if (items.length === 0) return <EmptyState title="这位演员暂时没有作品" />
   return (
     <>
       {feed.isError ? (
@@ -139,7 +129,14 @@ function ActorFeed({
           />
         ))}
       </MovieGridLayout>
-      <ListPagination {...pagination} />
+      <InfiniteScrollFooter
+        hasMore={feed.hasNextPage}
+        loading={feed.isFetchingNextPage}
+        onLoadMore={() => void feed.fetchNextPage()}
+        error={feed.isFetchNextPageError}
+        errorMessage={feed.error ? describeApiError(feed.error) : undefined}
+        onRetry={() => void feed.fetchNextPage()}
+      />
     </>
   )
 }

@@ -1,14 +1,31 @@
 import { Link } from '@tanstack/react-router'
-import { useCallback } from 'react'
+import { PlayIcon, ShuffleIcon } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { toast } from 'sonner'
 
 import { describeApiError } from '@/api/client'
-import { useRecentMovies, useTopRatedMovies } from '@/api/library'
+import {
+  fetchRandomLibraryMovie,
+  useLibraryMovie,
+  useRecentMovies,
+  useTopRatedMovies
+} from '@/api/library'
 import { isTaskActive, useTasks, type LibrarySource } from '@/api/tasks'
 import { AppPage } from '@/components/app-page'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState, InlineError } from '@/components/error-state'
+import { MovieCover } from '@/components/movie/movie-cover'
 import { PageHeader } from '@/components/page-header'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { ContinueWatching } from '@/features/library/continue-watching'
 import { EMPTY_MOVIES } from '@/features/library/movie-card'
@@ -21,12 +38,105 @@ export function LibraryPage() {
   const recent = useRecentMovies()
   const topRated = useTopRatedMovies()
   const playMovie = usePlayMovie()
+  const [randomPending, setRandomPending] = useState(false)
+  const [randomID, setRandomID] = useState<number | null>(null)
+  const randomMovie = useLibraryMovie(randomID)
   const { refetch: refetchTopRated } = topRated
   const retryTopRated = useCallback(() => void refetchTopRated(), [refetchTopRated])
 
+  async function handleRandom(exclude?: number) {
+    if (randomPending) return
+    setRandomPending(true)
+    try {
+      const { library_id } = await fetchRandomLibraryMovie(exclude)
+      setRandomID(library_id)
+    } catch (error) {
+      toast.error(describeApiError(error))
+    } finally {
+      setRandomPending(false)
+    }
+  }
+
   return (
     <AppPage>
-      <PageHeader title="媒体库" description="最近加入、正在观看与高分影片" />
+      <PageHeader title="媒体库" description="最近加入、正在观看与高分影片" inlineActions>
+        <Button variant="outline" size="sm" disabled={randomPending} onClick={() => void handleRandom()}>
+          {randomPending ? <Spinner data-icon="inline-start" /> : <ShuffleIcon />}
+          随机抽取
+        </Button>
+      </PageHeader>
+
+      <Dialog
+        open={randomID !== null}
+        onOpenChange={open => {
+          if (!open) setRandomID(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>随机抽取</DialogTitle>
+            <DialogDescription>为你抽到一部影片</DialogDescription>
+          </DialogHeader>
+          {randomMovie.isPending || randomMovie.isFetching ? (
+            <div className="flex items-center justify-center py-10">
+              <Spinner className="size-5 text-muted-foreground" />
+            </div>
+          ) : randomMovie.isError ? (
+            <InlineError onRetry={() => void randomMovie.refetch()} retrying={randomMovie.isFetching}>
+              {describeApiError(randomMovie.error)}
+            </InlineError>
+          ) : randomMovie.data ? (
+            <div className="flex gap-4">
+              <div className="aspect-3/2 w-44 shrink-0 overflow-hidden rounded-lg bg-muted">
+                <MovieCover source={randomMovie.data.cover ?? ''} width={480} loading="eager" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline">{randomMovie.data.code}</Badge>
+                  {randomMovie.data.rating > 0 ? (
+                    <Badge variant="outline">★ {randomMovie.data.rating.toFixed(1)}</Badge>
+                  ) : null}
+                  {randomMovie.data.online_url ? <Badge variant="outline">在线播放</Badge> : null}
+                </div>
+                <h3 className="line-clamp-2 text-base font-semibold">
+                  {randomMovie.data.title || randomMovie.data.code}
+                </h3>
+                {randomMovie.data.release_date ? (
+                  <p className="text-sm text-muted-foreground">{randomMovie.data.release_date}</p>
+                ) : null}
+                {randomMovie.data.actors && randomMovie.data.actors.length > 0 ? (
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
+                    {randomMovie.data.actors.map(actor => actor.name).filter(Boolean).join(' / ')}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={randomPending}
+              onClick={() => void handleRandom(randomID ?? undefined)}
+            >
+              {randomPending ? <Spinner data-icon="inline-start" /> : <ShuffleIcon />}
+              再抽一次
+            </Button>
+            <Button
+              type="button"
+              disabled={!randomID || randomMovie.isPending}
+              onClick={() => {
+                const id = randomID
+                setRandomID(null)
+                if (id) playMovie(id)
+              }}
+            >
+              <PlayIcon />
+              播放
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {recent.isError ? null : <LibraryTaskError />}
 

@@ -1,15 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import {
   ACTOR_WORKS_PAGE_SIZE,
-  useActorWorks,
+  useInfiniteActorWorks,
   type ActorWork,
   type ActorWorksFilter
 } from '@/api/actors'
 import { describeApiError } from '@/api/client'
 import { EmptyState } from '@/components/empty-state'
 import { InlineError } from '@/components/error-state'
-import { ListPagination } from '@/components/list-pagination'
+import { InfiniteScrollFooter } from '@/components/infinite-scroll-footer'
 import {
   MovieCard,
   MovieCoverCaption,
@@ -20,7 +20,6 @@ import { MovieAdmissionBadge } from '@/components/movie/movie-badges'
 import { Badge } from '@/components/ui/badge'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useListPagination } from '@/hooks/use-list-pagination'
 import { LibraryMovieActions } from '@/features/library/movie-actions'
 import { MovieDetailTrigger } from '@/features/movie-detail/detail-trigger'
 
@@ -46,24 +45,23 @@ function parseFilter(value: string): ActorWorksFilter {
 
 export function ActorWorksSection({
   actorKey,
-  page,
   filter,
-  onPageChange,
   onFilterChange
 }: {
   actorKey: string
-  page: number
   filter?: ActorWorksFilter
-  onPageChange: (page: number, options?: { replace?: boolean }) => void
   onFilterChange?: (filter: ActorWorksFilter) => void
 }) {
   const [localFilter, setLocalFilter] = useState<ActorWorksFilter>('all')
   const controlled = onFilterChange !== undefined
   const activeFilter = controlled ? (filter ?? 'all') : localFilter
-  const works = useActorWorks(actorKey, page, activeFilter)
-  const items = works.data?.works ?? []
-  const waitingForPage = works.data?.syncing && items.length === 0
-  const pagination = useListPagination(page, waitingForPage ? undefined : works.data, works, onPageChange)
+  const works = useInfiniteActorWorks(actorKey, activeFilter)
+  const items = useMemo(
+    () => works.data?.pages.flatMap(page => page.works) ?? [],
+    [works.data]
+  )
+  const lastPage = works.data?.pages.at(-1)
+  const waitingForPage = lastPage?.syncing && items.length === 0
 
   const changeFilter = (value: string) => {
     const next = parseFilter(value)
@@ -72,7 +70,6 @@ export function ActorWorksSection({
       onFilterChange(next)
     } else {
       setLocalFilter(next)
-      if (page > 1) onPageChange(1, { replace: true })
     }
   }
 
@@ -81,12 +78,12 @@ export function ActorWorksSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold">出演作品</h2>
-          {works.data ? (
+          {lastPage ? (
             <Badge variant="secondary" className="tabular-nums">
-              共 {works.data.total} 部
+              共 {lastPage.total} 部
             </Badge>
           ) : null}
-          {works.data?.syncing ? (
+          {lastPage?.syncing ? (
             <span className="text-sm text-muted-foreground">同步中</span>
           ) : null}
         </div>
@@ -94,7 +91,7 @@ export function ActorWorksSection({
           <TabsList aria-label="出演作品筛选">
             {WORK_FILTERS.map(item => {
               const count =
-                item.countKey && works.data ? (works.data[item.countKey] ?? 0) : undefined
+                item.countKey && lastPage ? (lastPage[item.countKey] ?? 0) : undefined
               return (
                 <TabsTrigger key={item.value} value={item.value}>
                   {item.label}
@@ -108,13 +105,13 @@ export function ActorWorksSection({
         </Tabs>
       </div>
 
-      {works.isError ? (
+      {works.isError && items.length === 0 ? (
         <InlineError onRetry={() => void works.refetch()} retrying={works.isFetching}>
           {describeApiError(works.error)}
         </InlineError>
       ) : works.isPending || waitingForPage ? (
         <MovieGridSkeleton count={ACTOR_WORKS_PAGE_SIZE} />
-      ) : items.length === 0 && works.data.total === 0 ? (
+      ) : items.length === 0 && lastPage?.total === 0 ? (
         <EmptyState variant="inline" title={EMPTY_TITLES[activeFilter]} />
       ) : (
         <>
@@ -125,7 +122,16 @@ export function ActorWorksSection({
               ))}
             </MovieGridLayout>
           ) : null}
-          {works.data.total > 0 ? <ListPagination {...pagination} /> : null}
+          {lastPage && lastPage.total > 0 ? (
+            <InfiniteScrollFooter
+              hasMore={works.hasNextPage}
+              loading={works.isFetchingNextPage}
+              onLoadMore={() => void works.fetchNextPage()}
+              error={works.isFetchNextPageError}
+              errorMessage={works.error ? describeApiError(works.error) : undefined}
+              onRetry={() => void works.fetchNextPage()}
+            />
+          ) : null}
         </>
       )}
     </section>

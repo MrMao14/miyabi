@@ -30,10 +30,7 @@ export function DiscoverPage({
     requestedView === 'category' && !categoryAvailable && !categoryPending
       ? 'released'
       : requestedView
-  const page = search[`${view}Page`] ?? 1
   const category = categoryFromSearch(search)
-  const setPage = (view: DiscoverView, page: number) =>
-    onSearchChange({ ...search, [`${view}Page`]: page > 1 ? page : undefined })
   const setView = (view: DiscoverView) =>
     onSearchChange({ ...search, view: view === 'released' ? undefined : view })
 
@@ -68,21 +65,15 @@ export function DiscoverPage({
             />
             <BrowseResults
               params={{
-                page,
                 limit: DISCOVER_PAGE_SIZE,
                 sort: 'release',
                 order: 'desc',
                 ...categoryBrowseParams(category)
               }}
-              onPageChange={next => setPage('category', next)}
             />
           </div>
         ) : (
-          <BrowseResults
-            key={view}
-            params={viewBrowseParams(view, page)}
-            onPageChange={next => setPage(view, next)}
-          />
+          <BrowseResults key={view} params={viewBrowseParams(view, 1)} />
         )}
       </div>
     </AppPage>

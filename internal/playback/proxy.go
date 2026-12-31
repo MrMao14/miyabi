@@ -46,7 +46,16 @@ func (service *Service) Stream(ctx context.Context, id string, index int, method
 		// A rewritten playlist is a new representation and cannot reuse upstream byte ranges.
 		headers = nil
 	}
-	response, err := service.drive.OpenMediaByProvider(ctx, session.source.Provider, method, resource.url.String(), headers)
+	var response *http.Response
+	if session.source.Provider == OnlineProvider {
+		if service.online == nil {
+			release()
+			return nil, domain.E(domain.KindInvalid, "在线播放服务未配置", nil)
+		}
+		response, err = service.online.OpenMedia(ctx, method, resource.url.String(), headers)
+	} else {
+		response, err = service.drive.OpenMediaByProvider(ctx, session.source.Provider, method, resource.url.String(), headers)
+	}
 	if err != nil {
 		release()
 		return nil, err

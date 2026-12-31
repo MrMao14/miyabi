@@ -19,6 +19,7 @@ import (
 	"github.com/ppxb/miyabi/internal/drive"
 	"github.com/ppxb/miyabi/internal/ent"
 	"github.com/ppxb/miyabi/internal/ent/file"
+	"github.com/ppxb/miyabi/internal/ent/movie"
 	"github.com/ppxb/miyabi/internal/mediapath"
 	"github.com/ppxb/miyabi/internal/pan"
 	"golang.org/x/sync/errgroup"
@@ -198,6 +199,15 @@ func (service *Service) StartMovie(ctx context.Context, movieID int, userAgent s
 	if resumeErr != nil {
 		return Playback{}, resumeErr
 	}
+	if len(records) == 0 {
+		result, online, onlineErr := service.startOnlineMovie(ctx, movieID, resume, generation.String())
+		if online {
+			if onlineErr != nil {
+				return Playback{}, onlineErr
+			}
+			return result, nil
+		}
+	}
 	candidates, resume, err := service.movieCandidates(ctx, movieID, records, resume)
 	if err != nil {
 		return Playback{}, err
@@ -243,6 +253,52 @@ func (service *Service) StartMovie(ctx context.Context, movieID int, userAgent s
 		return result, nil
 	}
 	return Playback{}, joinPlaybackErrors(errs)
+}
+
+// startOnlineMovie opens a playback session for a movie with an online page
+// instead of indexed files. The boolean reports whether the movie is online;
+// false lets the caller keep its original missing-file error.
+func (service *Service) startOnlineMovie(ctx context.Context, movieID int, resume *domain.WatchResume, generation string) (Playback, bool, error) {
+	if service.online == nil {
+		return Playback{}, false, nil
+	}
+	record, err := service.database.Movie.Query().Where(movie.IDEQ(movieID)).
+		Select(movie.FieldID, movie.FieldOnlineURL, movie.FieldStreamURL).Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return Playback{}, false, nil
+		}
+		return Playback{}, true, err
+	}
+	if record.OnlineURL == "" {
+		return Playback{}, false, nil
+	}
+	stream, resolveErr := service.online.ResolveStream(ctx, record.OnlineURL)
+	if resolveErr != nil {
+		if record.StreamURL == "" {
+			return Playback{}, true, resolveErr
+		}
+		stream = record.StreamURL
+	} else if stream != record.StreamURL {
+		_ = service.database.Movie.UpdateOneID(movieID).SetStreamURL(stream).Exec(ctx)
+	}
+	source := domain.LibrarySource{
+		Provider:  OnlineProvider,
+		AccountID: onlineAccountID,
+		Directory: domain.LibraryDirectory{ID: onlineAccountID, Name: "MissAV"},
+	}
+	result, err := service.createSession(source, 0, []mediaSpec{{
+		address: stream, mediaType: "application/x-mpegurl", label: "原画", playlist: true,
+	}})
+	if err != nil {
+		return Playback{}, true, err
+	}
+	result.FileID = OnlineFileID(movieID)
+	if resume != nil && resume.FileID == result.FileID {
+		result.Resume = resume
+	}
+	result.ProgressGeneration = generation
+	return result, true, nil
 }
 
 // playableFiles returns every indexed file in playback priority order: the
