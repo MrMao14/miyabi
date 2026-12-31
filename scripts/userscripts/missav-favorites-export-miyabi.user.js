@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MissAV 收藏夹导出 (Miyabi 导入包)
 // @namespace    miyabi
-// @version      1.2.0
+// @version      1.4.0
 // @description  抓取 MissAV 收藏夹、在线播放地址与封面，导出 Miyabi 服务器可导入的 JSON
 // @match        https://missav.ai/*
 // @match        https://missav.ws/*
@@ -11,6 +11,7 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @connect      *
+// @noframes
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -25,7 +26,8 @@
   const RESERVED = new Set(('tags,genres,actresses,actors,makers,series,labels,search,saved,login,register,signup,signin,logout,' +
     'users,user,account,settings,history,watch-later,favorites,about,dmca,terms,privacy,contact,uncensored,censored,' +
     'latest,new,trending,random,playlists,channels,videos,movies,actress,tag,genre,maker,label,page,pages').split(','));
-  const LANG_PREFIXES = new Set(('en,ja,zh,cn,tw,ko,th,vi,id,es,de,fr,ru,pt,ar').split(','));
+  const LANG_PREFIXES = new Set(('en,ja,zh,cn,tw,ko,th,vi,id,es,de,fr,ru,pt,ar,ms,fil').split(','));
+  const DM_PREFIX = /^dm\d+$/i;
   const VIDEO_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{1,79}$/;
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -33,6 +35,7 @@
   function listPath(pathname) {
     const cleaned = pathname.replace(/\/+$/, '').replace(/\/page\/\d+$/i, '');
     const segments = cleaned.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    if (segments.length > 1 && DM_PREFIX.test(segments[0])) segments.shift();
     if (segments.length > 1 && LANG_PREFIXES.has(segments[0].toLowerCase())) segments.shift();
     return '/' + segments.join('/');
   }
@@ -71,7 +74,8 @@
 
   function videoSegment(pathname) {
     let segments = pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
-    if (segments.length === 2 && LANG_PREFIXES.has(segments[0].toLowerCase())) segments = [segments[1]];
+    if (segments.length > 1 && DM_PREFIX.test(segments[0])) segments.shift();
+    if (segments.length > 1 && LANG_PREFIXES.has(segments[0].toLowerCase())) segments.shift();
     if (segments.length !== 1) return '';
     const seg = segments[0];
     const lower = seg.toLowerCase();
@@ -138,6 +142,9 @@
       if (abs.protocol !== 'http:' && abs.protocol !== 'https:') continue;
       const seg = videoSegment(abs.pathname);
       if (!seg) continue;
+      const firstSegment = abs.pathname.replace(/^\/+/, '').split('/')[0];
+      const alt = (a.getAttribute('alt') || '').trim().toLowerCase();
+      if (DM_PREFIX.test(firstSegment) && alt !== seg.toLowerCase()) continue;
       const href = abs.href.split('#')[0];
       anchors.push(a);
       anchorInfo.set(a, {
@@ -239,6 +246,20 @@
       /name="cf-chl"/i.test(text);
   }
 
+  function checkPage(text, finalURL) {
+    const finalPath = new URL(finalURL).pathname.toLowerCase();
+    if (/\/(login|signin|sign-in|register)(\/|$)/.test(finalPath)) {
+      const err = new Error('未登录或登录已失效');
+      err.retryable = false;
+      throw err;
+    }
+    if (looksLikeChallenge(text)) {
+      const err = new Error('触发站点验证');
+      err.retryable = true;
+      throw err;
+    }
+  }
+
   async function fetchText(url) {
     let lastError;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -251,17 +272,57 @@
         }
         const text = await res.text();
         const finalURL = res.url || url;
-        const finalPath = new URL(finalURL).pathname.toLowerCase();
-        if (/\/(login|signin|sign-in|register)(\/|$)/.test(finalPath)) {
-          const err = new Error('未登录或登录已失效');
-          err.retryable = false;
-          throw err;
+        checkPage(text, finalURL);
+        return { text, url: finalURL };
+      } catch (e) {
+        lastError = e;
+        if (e.retryable === false || attempt === 3) throw e;
+        await sleep(1500 * attempt);
+      }
+    }
+    throw lastError;
+  }
+
+  function loadFrame(url) {
+    return new Promise((resolve, reject) => {
+      const frame = document.createElement('iframe');
+      Object.assign(frame.style, {
+        position: 'fixed', left: '-10000px', top: '0', width: '1200px', height: '800px',
+        border: '0', opacity: '0', pointerEvents: 'none'
+      });
+      let done = false;
+      const finish = (err, value) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        frame.remove();
+        if (err) reject(err);
+        else resolve(value);
+      };
+      const timer = setTimeout(() => finish(new Error('页面加载超时')), 30000);
+      frame.addEventListener('load', () => {
+        try {
+          if (frame.contentWindow.location.href === 'about:blank') return;
+          finish(null, {
+            text: frame.contentDocument.documentElement.outerHTML,
+            url: frame.contentWindow.location.href
+          });
+        } catch (e) {
+          finish(e);
         }
-        if (looksLikeChallenge(text)) {
-          const err = new Error('触发站点验证');
-          err.retryable = true;
-          throw err;
-        }
+      });
+      frame.addEventListener('error', () => finish(new Error('页面加载失败')));
+      frame.src = url;
+      document.body.appendChild(frame);
+    });
+  }
+
+  async function fetchPage(url) {
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const { text, url: finalURL } = await loadFrame(url);
+        checkPage(text, finalURL);
         return { text, url: finalURL };
       } catch (e) {
         lastError = e;
@@ -336,11 +397,12 @@
     return out;
   }
 
-  function downloadBundle(results, filename) {
+  function downloadBundle(results, filename, duplicateCount) {
     const bundle = {
       version: 1,
       site_url: location.origin,
       exported_at: new Date().toISOString(),
+      duplicate_count: duplicateCount,
       items: results
     };
     const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
@@ -353,7 +415,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }
 
-  async function exportPage(pageItems, pageNo, statusEl, totalSoFar) {
+  async function exportPage(pageItems, pageNo, statusEl, totalSoFar, duplicateCount) {
     const pageResults = new Array(pageItems.length);
     let cursor = 0;
     let done = 0;
@@ -363,7 +425,7 @@
         if (index >= pageItems.length) return;
         pageResults[index] = await exportItem(pageItems[index]);
         done++;
-        statusEl.textContent = `第 ${pageNo} 页：解析 ${done}/${pageItems.length}（累计 ${totalSoFar + done} 部）`;
+        statusEl.textContent = `第 ${pageNo} 页：解析 ${done}/${pageItems.length}（重复 ${duplicateCount} 条，累计 ${totalSoFar + done} 部）`;
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -386,25 +448,31 @@
     let expectedMax = 0;
     let target = startPage > 1 ? buildPageURL(startURL, startPage, pathStyle) : startURL.href;
     let failure = null;
+    let duplicateCount = 0;
 
     try {
       while (target && seenPages.size < MAX_PAGES) {
         const targetKey = pageKey(new URL(target));
         if (seenPages.has(targetKey)) break;
         seenPages.add(targetKey);
-        statusEl.textContent = `读取收藏页 ${pageNo}${expectedMax > pageNo ? '/' + expectedMax : ''}：${target}`;
-        const { text, url } = await fetchText(target);
+        statusEl.textContent = `读取收藏页 ${pageNo}${expectedMax > pageNo ? '/' + expectedMax : ''}（浏览器加载）：${target}`;
+        const { text, url } = await fetchPage(target);
         const page = parseSaved(text, url);
         pageNo = page.pager.current || pageNo;
         if (page.pager.maxPage > expectedMax) expectedMax = page.pager.maxPage;
 
         const fresh = [];
+        let duplicates = 0;
         for (const item of page.items) {
           const key = item.code.toUpperCase();
-          if (seenKeys.has(key)) continue;
+          if (seenKeys.has(key)) {
+            duplicates++;
+            continue;
+          }
           seenKeys.add(key);
           fresh.push(item);
         }
+        duplicateCount += duplicates;
         if (page.items.length === 0) {
           if (page.pager.next || expectedMax > pageNo) {
             throw new Error(`收藏页第 ${pageNo} 页未解析到影片（可能触发站点验证或页面结构变化）`);
@@ -412,10 +480,10 @@
           break;
         }
         if (fresh.length === 0) {
-          throw new Error(`收藏页第 ${pageNo} 页与已读取内容完全重复，已停止（疑似分页未生效）`);
+          throw new Error(`收藏页第 ${pageNo} 页与已读取内容完全重复（重复 ${duplicates} 条），已停止（疑似分页未生效）`);
         }
 
-        const pageResults = await exportPage(fresh, pageNo, statusEl, results.length);
+        const pageResults = await exportPage(fresh, pageNo, statusEl, results.length, duplicates);
         results.push(...pageResults);
         lastCompletedPage = pageNo;
 
@@ -441,18 +509,18 @@
     const filename = finished && startPage === 1
       ? 'missav-favorites.json'
       : `missav-favorites-${startPage}-${lastCompletedPage}.json`;
-    downloadBundle(results, filename);
+    downloadBundle(results, filename, duplicateCount);
 
     const failed = results.filter(r => r.error).length;
     if (failure) {
       const nextPage = lastCompletedPage + 1;
       GM_setValue('miyabi_start_page', nextPage);
-      statusEl.textContent = `导出中断于第 ${nextPage} 页（${failure.message}）：已保存 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部（失败项 ${failed} 部）到 ${filename}，下次可从第 ${nextPage} 页继续`;
-      alert(`导出中断于第 ${nextPage} 页：已保存第 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部到 ${filename}\n原因：${failure.message}\n下次导出将默认从第 ${nextPage} 页继续。`);
+      statusEl.textContent = `导出中断于第 ${nextPage} 页（${failure.message}）：已保存 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部（重复 ${duplicateCount} 条，失败项 ${failed} 部）到 ${filename}，下次可从第 ${nextPage} 页继续`;
+      alert(`导出中断于第 ${nextPage} 页：已保存第 ${startPage}-${lastCompletedPage} 页共 ${results.length} 部（重复 ${duplicateCount} 条）到 ${filename}\n原因：${failure.message}\n下次导出将默认从第 ${nextPage} 页继续。`);
       return;
     }
     GM_setValue('miyabi_start_page', 1);
-    statusEl.textContent = `完成：读取 ${startPage}-${lastCompletedPage} 页，共 ${results.length} 部，失败项 ${failed} 部，已下载 ${filename}`;
+    statusEl.textContent = `完成：读取 ${startPage}-${lastCompletedPage} 页，共 ${results.length} 部（重复 ${duplicateCount} 条，失败项 ${failed} 部），已下载 ${filename}`;
   }
 
   const statusEl = document.createElement('div');
