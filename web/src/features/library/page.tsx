@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { PlayIcon, ShuffleIcon } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { InfoIcon, PlayIcon, ShuffleIcon } from 'lucide-react'
+import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 
 import { describeApiError } from '@/api/client'
@@ -31,6 +31,7 @@ import { ContinueWatching } from '@/features/library/continue-watching'
 import { EMPTY_MOVIES } from '@/features/library/movie-card'
 import { MovieShelfSection } from '@/features/library/movie-shelf-section'
 import { usePlayMovie } from '@/features/library/player-dialog-lazy'
+import { MovieDetailDialogContext } from '@/features/movie-detail/dialog-context'
 import { useTaskConnection } from '@/features/tasks/task-events'
 import { useActiveScan } from '@/features/tasks/use-active-scan'
 
@@ -41,8 +42,16 @@ export function LibraryPage() {
   const [randomPending, setRandomPending] = useState(false)
   const [randomID, setRandomID] = useState<number | null>(null)
   const randomMovie = useLibraryMovie(randomID)
+  const openMovieDetail = useContext(MovieDetailDialogContext)
   const { refetch: refetchTopRated } = topRated
   const retryTopRated = useCallback(() => void refetchTopRated(), [refetchTopRated])
+
+  function handleOpenDetail() {
+    const movie = randomMovie.data
+    if (!movie || !openMovieDetail) return
+    setRandomID(null)
+    openMovieDetail({ libraryId: movie.library_id, code: movie.code })
+  }
 
   async function handleRandom(exclude?: number) {
     if (randomPending) return
@@ -86,8 +95,8 @@ export function LibraryPage() {
               {describeApiError(randomMovie.error)}
             </InlineError>
           ) : randomMovie.data ? (
-            <div className="flex gap-4">
-              <div className="aspect-3/2 w-44 shrink-0 overflow-hidden rounded-lg bg-muted">
+            <div className="flex flex-col gap-4 sm:flex-row">
+              <div className="aspect-3/2 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:w-44">
                 <MovieCover source={randomMovie.data.cover ?? ''} width={480} loading="eager" />
               </div>
               <div className="min-w-0 flex-1 space-y-2">
@@ -98,9 +107,21 @@ export function LibraryPage() {
                   ) : null}
                   {randomMovie.data.online_url ? <Badge variant="outline">在线播放</Badge> : null}
                 </div>
-                <h3 className="line-clamp-2 text-base font-semibold">
-                  {randomMovie.data.title || randomMovie.data.code}
-                </h3>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="line-clamp-2 min-w-0 text-base font-semibold">
+                    {randomMovie.data.title || randomMovie.data.code}
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={handleOpenDetail}
+                  >
+                    <InfoIcon />
+                    详情
+                  </Button>
+                </div>
                 {randomMovie.data.release_date ? (
                   <p className="text-sm text-muted-foreground">{randomMovie.data.release_date}</p>
                 ) : null}
@@ -112,10 +133,11 @@ export function LibraryPage() {
               </div>
             </div>
           ) : null}
-          <DialogFooter>
+          <DialogFooter className="flex-row justify-end">
             <Button
               type="button"
               variant="outline"
+              className="flex-1 sm:flex-none"
               disabled={randomPending}
               onClick={() => void handleRandom(randomID ?? undefined)}
             >
@@ -124,6 +146,7 @@ export function LibraryPage() {
             </Button>
             <Button
               type="button"
+              className="flex-1 sm:flex-none"
               disabled={!randomID || randomMovie.isPending}
               onClick={() => {
                 const id = randomID
